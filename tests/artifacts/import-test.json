@@ -1,0 +1,108 @@
+{
+  "app": "fandazi",
+  "kind": "fandazi-backup",
+  "schemaVersion": 1,
+  "exportedAt": "2026-11-25T08:25:16.133Z",
+  "source": {
+    "userId": "503ccf0b-a2e2-4e26-ad93-346cce610206",
+    "userEmail": "erin@example.com",
+    "cloudVersion": 3,
+    "lastSyncedAt": "2026-11-25T08:25:14.558Z",
+    "origin": "http://127.0.0.1:4173",
+    "deviceId": "web-bb1ce374-90ca-4b90-9999-8050039bad13"
+  },
+  "counts": {
+    "dishes": 1,
+    "records": 3,
+    "uniqueRecordIds": 3,
+    "statsKeys": 1,
+    "picks": 3,
+    "items": 3,
+    "days": 1
+  },
+  "data": {
+    "schema": 1,
+    "dishes": [
+      {
+        "id": "dmwvuysgifcgy",
+        "name": "番茄炒蛋",
+        "price": 8,
+        "category": "wok",
+        "kind": null
+      },
+      {
+        "id": "import-1",
+        "name": "导入菜",
+        "price": 9.5,
+        "category": "wok",
+        "kind": "veg"
+      }
+    ],
+    "stats": {
+      "dmwvuysgifcgy": {
+        "total": 3,
+        "today": 3,
+        "day": "2026-11-25"
+      }
+    },
+    "history": [
+      {
+        "id": "rmwvuywljnrfz",
+        "at": 1795595113351,
+        "day": "2026-11-25",
+        "time": "16:25",
+        "hour": 16,
+        "source": "single",
+        "items": [
+          {
+            "name": "番茄炒蛋",
+            "kind": "meat",
+            "category": "wok",
+            "protein": 24,
+            "fat": 22,
+            "carbs": 13
+          }
+        ]
+      },
+      {
+        "id": "rmwvuyv731gbz",
+        "at": 1795595111535,
+        "day": "2026-11-25",
+        "time": "16:25",
+        "hour": 16,
+        "source": "single",
+        "items": [
+          {
+            "name": "番茄炒蛋",
+            "kind": "meat",
+            "category": "wok",
+            "protein": 24,
+            "fat": 22,
+            "carbs": 13
+          }
+        ]
+      },
+      {
+        "id": "rmwvuytsnsvan",
+        "at": 1795595109719,
+        "day": "2026-11-25",
+        "time": "16:25",
+        "hour": 16,
+        "source": "single",
+        "items": [
+          {
+            "name": "番茄炒蛋",
+            "kind": "meat",
+            "category": "wok",
+            "protein": 24,
+            "fat": 22,
+            "carbs": 13
+          }
+        ]
+      }
+    ],
+    "settings": {
+      "historyView": "day"
+    }
+  }
+}

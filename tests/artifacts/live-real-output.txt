@@ -1,0 +1,49 @@
+=== 真实 Supabase 登录态 E2E ===
+A info: {
+  state: 'synced',
+  email: 'fandazi.e2e.20261125@example.com',
+  emailConfirmed: true,
+  userId: '77d2fbb9-f7ca-4cd1-b25d-2fd60f4a8e8b',
+  version: 1,
+  lastSyncAt: 1795617978011,
+  pending: false,
+  pendingDirtyAt: null,
+  conflict: false,
+  migration: null,
+  online: true,
+  error: '',
+  errorHint: '',
+  configured: true
+}
+  ✔ A 真实登录成功
+  ✔ A 云端初始化/同步成功
+  ✔ A 新增菜品并同步
+  ✔ A 记录一餐并同步
+  ✔ A 用自己的 token 读取 REST 成功
+  ✔ A 只读到自己的行
+  ✔ 云端 JSONB 含新增菜品
+  ✔ 云端 JSONB 含一条历史记录
+  ✔ 刷新后保持 A 登录
+  ✔ 刷新后从云端恢复菜品
+  ✔ 第二设备登录同一账号
+  ✔ 第二设备读到同一菜品
+  ✔ 第二设备读到同一记录
+  ✔ B 真实登录并初始化自己的空数据
+  ✔ B 看不到 A 的菜品
+  ✔ B 只读到自己一行
+  ✔ B 的 token 无法读取 A 的行（RLS）
+  ✔ B 的云端数据为空
+  ✔ 浏览器控制台无未预期错误
+
+结果：通过 19，失败 0
+
+--- 补充记录（Dashboard SQL Editor 自检） ---
+rls_enabled = true
+rls_forced = true
+policy_count = 4
+anon_grants = 0
+SQL Editor 执行 schema.sql: Success. No rows returned
+
+--- 清理 ---
+测试账号 fandazi.e2e.20261125@example.com / fandazi.e2e.b.20261125@example.com 已删除；
+删除时选择“Delete 2 users”，提示 Successfully deleted the selected 2 users。

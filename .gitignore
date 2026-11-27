@@ -1,0 +1,9 @@
+node_modules/
+.edge-*/
+.edge-profile*/
+build/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*

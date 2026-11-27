@@ -1,0 +1,388 @@
+--- original
+
++++ web/index.html
+
+@@ -5,21 +5,14 @@
+
+   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+   <meta name="theme-color" content="#f6f7f9" />
++  <meta name="description" content="饭搭子：把今天吃什么交给随机；支持邮箱登录与手机、电脑多设备同步。" />
++  <meta name="color-scheme" content="light" />
+   <title>饭搭子 · 今天吃什么？</title>
+-
+-  <!-- Tailwind CSS CDN -->
+-  <script src="https://cdn.tailwindcss.com"></script>
+-  <script>
+-    tailwind.config = {
+-      theme: {
+-        extend: {
+-          boxShadow: {
+-            soft: '0 18px 45px -24px rgba(15, 23, 42, 0.28)',
+-            card: '0 24px 60px -28px rgba(15, 23, 42, 0.32)',
+-            glow: '0 18px 34px -14px rgba(37, 99, 235, 0.60)'
+-          }
+-        }
+-      }
+-    };
+-  </script>
++  <link
++    rel="icon"
++    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%8D%9A%3C/text%3E%3C/svg%3E"
++  />
++
++  <!-- Tailwind 已在构建时编译到本地，避免依赖 CDN、离线也能正常显示 -->
++  <link rel="stylesheet" href="vendor/tailwind.css" />
+ 
+   <style>
+@@ -219,12 +212,24 @@
+
+         </div>
+ 
+-        <button
+-          id="setupBackBtn"
+-          type="button"
+-          class="hidden h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+-        >
+-          <span aria-hidden="true">‹</span>
+-          <span>返回</span>
+-        </button>
++        <div class="flex items-center gap-1.5">
++          <button
++            id="setupBackBtn"
++            type="button"
++            class="hidden h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
++          >
++            <span aria-hidden="true">‹</span>
++            <span>返回</span>
++          </button>
++
++          <button
++            type="button"
++            data-account-open
++            class="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
++            aria-label="账号与同步"
++          >
++            <span aria-hidden="true">☁️</span>
++            <span>账号</span>
++          </button>
++        </div>
+       </header>
+ 
+@@ -419,6 +424,6 @@
+
+           <span aria-hidden="true">→</span>
+         </button>
+-        <p class="mt-3 text-center text-[10px] font-medium text-slate-400">
+-          菜单与选择记录只保存在本机浏览器，随时可以修改
++        <p id="setupFootNote" class="mt-3 text-center text-[10px] font-medium text-slate-400">
++          菜单与选择记录先保存在本机浏览器；登录后可多设备同步
+         </p>
+       </div>
+@@ -465,4 +470,31 @@
+
+       </header>
+ 
++      <!-- 账号与同步状态：不改变原有主视觉，只增加一条轻量入口 -->
++      <div class="mt-4 flex items-center justify-between gap-2">
++        <button
++          id="accountBtn"
++          type="button"
++          data-account-open
++          class="flex min-w-0 items-center gap-2 rounded-full border border-slate-200/80 bg-white/80 py-1 pl-1 pr-3 text-left shadow-sm backdrop-blur transition hover:border-blue-200 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
++          aria-label="打开账号与同步面板"
++        >
++          <span id="accountAvatar" class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-[12px]" aria-hidden="true">👤</span>
++          <span class="min-w-0">
++            <span id="accountLabel" class="block max-w-[150px] truncate text-[10.5px] font-bold leading-tight text-slate-700">本地模式</span>
++            <span id="accountSub" class="mt-0.5 block max-w-[150px] truncate text-[9px] font-medium leading-tight text-slate-400">登录后多设备同步</span>
++          </span>
++        </button>
++
++        <button
++          id="syncStatusBtn"
++          type="button"
++          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-2.5 py-1.5 text-[9px] font-bold text-slate-500 shadow-sm backdrop-blur transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
++          aria-label="同步状态，点击查看详情"
++        >
++          <span id="syncDot" class="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" aria-hidden="true"></span>
++          <span id="syncText">仅本机</span>
++        </button>
++      </div>
++
+       <div class="relative mt-10">
+         <div class="pointer-events-none absolute -right-12 -top-10 h-36 w-36 rounded-full bg-gradient-to-br from-amber-200/75 to-orange-100/10 blur-2xl" aria-hidden="true"></div>
+@@ -618,5 +650,5 @@
+
+             <p class="mt-2 flex items-center gap-1 text-[10px] font-medium text-slate-400">
+               <span aria-hidden="true">👥</span>
+-              <span>本机累计抽到 <span id="dishPicks" class="font-bold text-slate-600">0</span> 次</span>
++              <span>累计抽到 <span id="dishPicks" class="font-bold text-slate-600">0</span> 次</span>
+             </p>
+ 
+@@ -901,4 +933,69 @@
+
+   </div>
+ 
++  <!-- ==================== 账号与同步面板 ==================== -->
++  <div
++    id="accountOverlay"
++    class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-950/45 backdrop-blur-[2px] sm:items-center sm:p-4"
++    role="dialog"
++    aria-modal="true"
++    aria-labelledby="accountTitle"
++    aria-hidden="true"
++  >
++    <div
++      id="accountPanel"
++      class="relative max-h-[92dvh] w-full max-w-[400px] overflow-y-auto rounded-t-[28px] bg-[#f6f7f9] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-[28px] sm:pb-5"
++    >
++      <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" aria-hidden="true"></div>
++      <div class="flex items-start justify-between gap-3">
++        <div>
++          <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-blue-500">Account &amp; Sync</p>
++          <h2 id="accountTitle" class="mt-1 text-[20px] font-black tracking-tight text-slate-900">账号与同步</h2>
++        </div>
++        <button
++          id="accountCloseBtn"
++          type="button"
++          aria-label="关闭账号面板"
++          class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-[13px] font-bold text-slate-400 shadow-sm transition hover:text-slate-700 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
++        >
++          ✕
++        </button>
++      </div>
++      <div id="accountBody" class="mt-4"></div>
++    </div>
++  </div>
++
++  <!-- ==================== 通用确认弹窗（迁移 / 冲突 / 导入） ==================== -->
++  <div
++    id="dialogOverlay"
++    class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/50 p-5 backdrop-blur-[2px]"
++    role="dialog"
++    aria-modal="true"
++    aria-labelledby="dialogTitle"
++    aria-hidden="true"
++  >
++    <div class="max-h-[88dvh] w-full max-w-[360px] overflow-y-auto rounded-[26px] bg-white p-5 shadow-2xl">
++      <h3 id="dialogTitle" class="text-[17px] font-black tracking-tight text-slate-900">提示</h3>
++      <div id="dialogBody" class="mt-2 text-[12px] leading-6 text-slate-500"></div>
++      <div id="dialogActions" class="mt-4 space-y-2"></div>
++    </div>
++  </div>
++
++  <!-- ==================== 同步提示（不遮挡业务 toast） ==================== -->
++  <div id="noticeToast" class="pointer-events-none fixed inset-x-0 bottom-6 z-[70] flex justify-center px-6" aria-live="polite">
++    <div
++      id="noticeBody"
++      class="max-w-[360px] translate-y-2 rounded-2xl bg-slate-900/95 px-4 py-2.5 text-center text-[12px] font-semibold leading-5 text-white opacity-0 shadow-xl transition duration-200"
++    >
++      已同步
++    </div>
++  </div>
++
++  <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
++
++  <script src="vendor/supabase.js"></script>
++  <script src="js/config.js"></script>
++  <script src="js/core.js"></script>
++  <script src="js/cloud.js"></script>
++  <script src="js/sync.js"></script>
+   <script>
+     (() => {
+@@ -916,4 +1013,12 @@
+
+       const MAX_RECORDS = 500;
+ 
++      // 登录后数据按 user_id 分命名空间，退出后回到访客键；旧键永远不删除。
++      let storeScope = '';
++      let suspendStoreNotify = 0;
++
++      function scopedKey(key) {
++        return storeScope ? 'fandazi.u.' + storeScope + '.' + key : key;
++      }
++
+       const hasLocalStorage = (() => {
+         try {
+@@ -930,9 +1035,10 @@
+
+ 
+       function readStore(key, fallback) {
++        const name = scopedKey(key);
+         if (!hasLocalStorage) {
+-          return key in memoryStore ? memoryStore[key] : fallback;
++          return name in memoryStore ? memoryStore[name] : fallback;
+         }
+         try {
+-          const raw = window.localStorage.getItem(key);
++          const raw = window.localStorage.getItem(name);
+           return raw === null ? fallback : JSON.parse(raw);
+         } catch (error) {
+@@ -941,13 +1047,36 @@
+
+       }
+ 
++      function notifyStoreChanged(key) {
++        if (suspendStoreNotify > 0) return;
++        if (typeof window.FandaziStoreChanged === 'function') {
++          try {
++            window.FandaziStoreChanged(key);
++          } catch (error) {
++            /* 同步层异常不能影响原业务 */
++          }
++        }
++      }
++
+       function writeStore(key, value) {
++        const name = scopedKey(key);
+         if (!hasLocalStorage) {
+-          memoryStore[key] = value;
++          memoryStore[name] = value;
++          notifyStoreChanged(key);
+           return;
+         }
+         try {
+-          window.localStorage.setItem(key, JSON.stringify(value));
++          window.localStorage.setItem(name, JSON.stringify(value));
+         } catch (error) {
+-          memoryStore[key] = value;
++          memoryStore[name] = value;
++        }
++        notifyStoreChanged(key);
++      }
++
++      function withStoreSilence(fn) {
++        suspendStoreNotify += 1;
++        try {
++          return fn();
++        } finally {
++          suspendStoreNotify -= 1;
+         }
+       }
+@@ -1657,4 +1786,5 @@
+
+       const setupTitle = document.getElementById('setupTitle');
+       const setupDesc = document.getElementById('setupDesc');
++      const setupFootNote = document.getElementById('setupFootNote');
+ 
+       const dishForm = document.getElementById('dishForm');
+@@ -1775,4 +1905,6 @@
+
+       let historyView = 'day';             // 查看周期：day | week | month | year
+       let anchorDate = todayKey();         // 当前查看的基准日期
++      let currentScreen = 'home';          // setup | home | result | combo | history
++      let cloudFootNote = '记录仅保存在本机'; // 由云端同步层动态更新
+ 
+       /* ============================================================
+@@ -1780,4 +1912,5 @@
+
+        * ============================================================ */
+       function showScreen(name) {
++        currentScreen = name;
+         setupScreen.classList.toggle('is-active', name === 'setup');
+         homeScreen.classList.toggle('is-active', name === 'home');
+@@ -2320,7 +2453,5 @@
+
+         const picks = totalPicks();
+         const today = todayPicks();
+-        const tail = today > 0
+-          ? '（今日 ' + today + ' 次）· 记录仅保存在本机'
+-          : ' · 记录仅保存在本机';
++        const tail = (today > 0 ? '（今日 ' + today + ' 次）' : '') + ' · ' + cloudFootNote;
+         homeFoot.textContent = '菜单 ' + dishes.length + ' 道 · 累计抽到 ' + picks + ' 次' + tail;
+ 
+@@ -3098,4 +3229,86 @@
+
+ 
+       /* ============================================================
++       * 云端适配层：只暴露快照读写，不改任何业务规则
++       * ============================================================ */
++      function snapshotOfApp() {
++        return {
++          schema: 1,
++          dishes: dishes.map((dish) => ({ ...dish })),
++          stats: JSON.parse(JSON.stringify(stats)),
++          history: JSON.parse(JSON.stringify(history)),
++          settings: { historyView: historyView }
++        };
++      }
++
++      function setScope(uid) {
++        storeScope = uid ? String(uid) : '';
++      }
++
++      function refreshAll() {
++        renderFilters();
++        refreshHomeMeta();
++        refreshHistoryBadge();
++        if (historyScreen.classList.contains('is-active')) renderHistory();
++      }
++
++      function reloadFromStore() {
++        withStoreSilence(() => {
++          dishes = normalizeDishes(readStore(KEY_DISHES, []));
++          stats = normalizeStats(readStore(KEY_STATS, {}));
++          history = normalizeHistory(readStore(KEY_HISTORY, []));
++        });
++        currentDish = null;
++        currentCombo = [];
++        activeCats.clear();
++        refreshAll();
++      }
++
++      function applySnapshot(snapshot) {
++        const source = snapshot && typeof snapshot === 'object' ? snapshot : {};
++        withStoreSilence(() => {
++          dishes = normalizeDishes(source.dishes);
++          stats = normalizeStats(source.stats);
++          history = normalizeHistory(source.history);
++          writeStore(KEY_DISHES, dishes);
++          writeStore(KEY_STATS, stats);
++          writeStore(KEY_HISTORY, history);
++          if (source.settings && ['day', 'week', 'month', 'year'].indexOf(source.settings.historyView) !== -1) {
++            historyView = source.settings.historyView;
++          }
++        });
++        currentDish = null;
++        currentCombo = [];
++        activeCats.clear();
++        refreshAll();
++
++        // 首次启动先显示了“准备菜单”，云端拉回数据后自动回到首页
++        if (currentScreen === 'setup' && setupMode === 'first' && dishes.length > 0) {
++          draft = dishes.map((dish) => ({ ...dish }));
++          showScreen('home');
++        }
++      }
++
++      function setCloudFootNote(text) {
++        cloudFootNote = text || '记录仅保存在本机';
++        if (setupFootNote) {
++          setupFootNote.textContent = storeScope
++            ? '已登录 · ' + cloudFootNote
++            : '菜单与选择记录先保存在本机浏览器；登录后可多设备同步';
++        }
++        refreshHomeMeta();
++      }
++
++      window.FandaziApp = {
++        getSnapshot: snapshotOfApp,
++        applySnapshot: applySnapshot,
++        reloadFromStore: reloadFromStore,
++        setScope: setScope,
++        refreshAll: refreshAll,
++        setCloudFootNote: setCloudFootNote,
++        getScreen: () => currentScreen,
++        isEditingSetup: () => currentScreen === 'setup'
++      };
++
++      /* ============================================================
+        * 启动
+        * ============================================================ */
+@@ -3111,4 +3324,5 @@
+
+     })();
+   </script>
++  <script src="js/auth-ui.js"></script>
+ </body>
+ </html>
