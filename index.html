@@ -1,0 +1,3328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6f7f9" />
+  <meta name="description" content="饭搭子：把今天吃什么交给随机；支持邮箱登录与手机、电脑多设备同步。" />
+  <meta name="color-scheme" content="light" />
+  <title>饭搭子 · 今天吃什么？</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%8D%9A%3C/text%3E%3C/svg%3E"
+  />
+
+  <!-- Tailwind 已在构建时编译到本地，避免依赖 CDN、离线也能正常显示 -->
+  <link rel="stylesheet" href="vendor/tailwind.css" />
+
+  <style>
+    :root {
+      color-scheme: light;
+    }
+
+    html {
+      background: #e8ebf0;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background-color: #e8ebf0;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.95), transparent 32%),
+        radial-gradient(circle at 82% 88%, rgba(255, 255, 255, 0.62), transparent 30%),
+        linear-gradient(145deg, #edf0f4 0%, #e1e5eb 100%);
+      background-attachment: fixed;
+    }
+
+    ::selection {
+      background: #bfdbfe;
+      color: #172033;
+    }
+
+    /* 页面状态 */
+    .screen {
+      display: none;
+      min-height: 100dvh;
+    }
+
+    .screen.is-active {
+      display: flex;
+      animation: screen-in 0.36s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+    }
+
+    @keyframes screen-in {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .safe-bottom {
+      padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 快捷标签 */
+    .quick-tag {
+      transition:
+        transform 0.18s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease;
+    }
+
+    .quick-tag:active {
+      transform: scale(0.96);
+    }
+
+    .quick-tag.is-active {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      box-shadow: 0 6px 16px -10px rgba(37, 99, 235, 0.55);
+    }
+
+    .quick-tag .tag-emoji {
+      display: inline-block;
+      transition: transform 0.18s ease;
+    }
+
+    .quick-tag.is-active .tag-emoji {
+      transform: scale(1.12) rotate(-4deg);
+    }
+
+    .quick-tag.is-active .tag-count {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    /* 结果卡封面 */
+    .dish-cover {
+      transition: background 0.4s ease;
+    }
+
+    .card-swap {
+      animation: card-swap 0.38s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+    }
+
+    @keyframes card-swap {
+      from {
+        opacity: 0.4;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .hero-emoji {
+      animation: bob 4.8s ease-in-out infinite;
+    }
+
+    @keyframes bob {
+      0%,
+      100% {
+        transform: translateY(0) rotate(-8deg);
+      }
+      50% {
+        transform: translateY(-8px) rotate(4deg);
+      }
+    }
+
+    /* 菜单列表行 */
+    .dish-row-in {
+      animation: row-in 0.26s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+    }
+
+    @keyframes row-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* 数字输入去掉上下箭头 */
+    input[type='number']::-webkit-outer-spin-button,
+    input[type='number']::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type='number'] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    @media (min-width: 640px) {
+      .app-frame {
+        margin-top: 1.5rem;
+        margin-bottom: 1.5rem;
+        min-height: calc(100dvh - 3rem);
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        border-radius: 2.25rem;
+      }
+
+      .screen {
+        min-height: calc(100dvh - 3rem);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="flex min-h-[100dvh] justify-center text-slate-900 antialiased">
+  <!-- 手机屏幕容器 -->
+  <div class="app-frame relative mx-auto flex w-full max-w-[400px] flex-col overflow-hidden bg-[#f6f7f9] shadow-[0_30px_90px_-32px_rgba(15,23,42,0.42)]">
+
+    <!-- ==================== 状态零：菜单设置（首次启动 / 后续修改） ==================== -->
+    <section id="setupScreen" class="screen flex-col px-6 pt-6" aria-labelledby="setupTitle">
+      <header class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="grid h-10 w-10 place-items-center rounded-[14px] bg-blue-600 text-lg shadow-glow" aria-hidden="true">
+            🍚
+          </div>
+          <div>
+            <p class="text-[17px] font-extrabold leading-none tracking-tight text-slate-900">饭搭子</p>
+            <p class="mt-1.5 text-[9px] font-semibold tracking-[0.2em] text-slate-400">FAN DA ZI</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            id="setupBackBtn"
+            type="button"
+            class="hidden h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+          >
+            <span aria-hidden="true">‹</span>
+            <span>返回</span>
+          </button>
+
+          <button
+            type="button"
+            data-account-open
+            class="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+            aria-label="账号与同步"
+          >
+            <span aria-hidden="true">☁️</span>
+            <span>账号</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="mt-8">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">
+          <span aria-hidden="true">✦</span>
+          <span id="setupKicker">第一步 · 准备菜单</span>
+        </span>
+
+        <h1 id="setupTitle" class="mt-4 text-[28px] font-black leading-[1.25] tracking-[-0.02em] text-slate-900">
+          先把你常吃的几样录进来
+        </h1>
+
+        <p id="setupDesc" class="mt-2.5 text-[13px] leading-6 text-slate-500">
+          饭搭子只在你给的这几样里挑，挑完不满意还能换。
+        </p>
+      </div>
+
+      <!-- 添加表单 -->
+      <form id="dishForm" class="mt-5 rounded-[22px] bg-white p-4 shadow-card" novalidate>
+        <label for="dishName" class="text-[12px] font-bold text-slate-700">菜品名称</label>
+        <input
+          id="dishName"
+          type="text"
+          maxlength="16"
+          autocomplete="off"
+          enterkeyhint="done"
+          placeholder="例如：麻辣香锅拌饭"
+          class="mt-2 h-[46px] w-full rounded-2xl border border-slate-200 bg-white px-3.5 text-[14px] font-medium text-slate-800 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+        />
+
+        <div class="mt-3">
+          <label for="dishPrice" class="text-[12px] font-bold text-slate-700">参考价</label>
+          <div class="relative mt-2">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] font-bold text-slate-400">¥</span>
+            <input
+              id="dishPrice"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              max="999"
+              step="0.5"
+              placeholder="选填"
+              class="h-[46px] w-full rounded-2xl border border-slate-200 bg-white pl-7 pr-3 text-[14px] font-medium text-slate-800 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+            />
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-bold text-slate-700">类别</span>
+            <span id="catHint" class="text-[10px] font-medium text-slate-400">按名称自动归类</span>
+          </div>
+          <div id="catPicker" class="mt-2 flex flex-wrap gap-2" role="group" aria-label="菜品类别"></div>
+        </div>
+
+        <p id="formTip" class="mt-2.5 hidden text-[11px] font-semibold text-rose-500" role="status" aria-live="polite"></p>
+
+        <div class="mt-3 flex gap-2">
+          <button
+            id="submitDishBtn"
+            type="submit"
+            class="flex h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-blue-100 bg-blue-50 text-[13px] font-bold text-blue-700 transition hover:bg-blue-100 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25"
+          >
+            <span aria-hidden="true" id="submitDishIcon">＋</span>
+            <span id="submitDishLabel">添加这道菜</span>
+          </button>
+
+          <button
+            id="cancelEditBtn"
+            type="button"
+            class="h-[46px] shrink-0 rounded-2xl border border-slate-200 bg-white px-4 text-[12px] font-bold text-slate-500 transition hover:border-slate-300 hover:text-slate-700 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-400/20"
+            style="display: none"
+          >
+            取消
+          </button>
+        </div>
+      </form>
+
+      <!-- 预设菜谱勾选 -->
+      <div id="presetPanel" class="mt-4 rounded-[22px] bg-white p-4 shadow-card">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[13px]" aria-hidden="true">📋</span>
+            <p class="text-[12px] font-bold text-slate-700">从菜谱里勾选</p>
+          </div>
+          <span id="presetSelectedCount" class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600">已选 0</span>
+        </div>
+
+        <p class="mt-1 text-[10px] font-medium leading-5 text-slate-400">
+          点一下加入菜单，再点一下取消；也可以在上面手动添加
+        </p>
+
+        <button
+          id="presetRandomBtn"
+          type="button"
+          title="随机挑 4 道，会替换掉之前勾选的菜"
+          class="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50/70 text-[11px] font-bold text-blue-700 transition hover:bg-blue-100 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20"
+        >
+          <span aria-hidden="true">🎲</span>
+          <span>随机勾几道（替换之前的勾选）</span>
+        </button>
+
+        <div id="presetGroups" class="mt-3 space-y-2"></div>
+
+        <div class="mt-3 flex items-center justify-between border-t border-dashed border-slate-200 pt-2.5">
+          <button
+            id="presetToggleAllBtn"
+            type="button"
+            class="text-[10px] font-bold text-blue-600 underline decoration-blue-200 underline-offset-4 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+          >
+            展开全部
+          </button>
+          <button
+            id="presetResetBtn"
+            type="button"
+            class="hidden text-[10px] font-semibold text-slate-400 underline decoration-slate-200 underline-offset-4 transition hover:text-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/40"
+          >
+            清空勾选
+          </button>
+        </div>
+      </div>
+
+      <!-- 随机生成菜名 -->
+      <div class="mt-4 rounded-[22px] bg-white p-4 shadow-card">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[13px]" aria-hidden="true">✨</span>
+            <p class="text-[12px] font-bold text-slate-700">随机生成菜名</p>
+          </div>
+          <span class="text-[9px] font-semibold text-slate-400">灵感不够时用</span>
+        </div>
+
+        <div id="ideaCard" class="mt-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-3 py-3 text-center">
+          <p id="ideaName" class="text-[16px] font-black tracking-tight text-slate-800">——</p>
+          <p id="ideaMeta" class="mt-1 text-[10px] font-medium text-slate-400">点「换一个」让饭搭子编一道</p>
+        </div>
+
+        <div class="mt-2.5 flex gap-2">
+          <button
+            id="ideaRerollBtn"
+            type="button"
+            class="flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-600 transition hover:border-blue-200 hover:text-blue-600 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20"
+          >
+            <span aria-hidden="true">🎲</span>
+            <span>换一个</span>
+          </button>
+          <button
+            id="ideaAddBtn"
+            type="button"
+            class="flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border border-blue-100 bg-blue-50 text-[11px] font-bold text-blue-700 transition hover:bg-blue-100 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 disabled:opacity-40"
+          >
+            <span aria-hidden="true">＋</span>
+            <span>加入菜单</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 列表 -->
+      <div class="mt-6 flex items-center justify-between px-1">
+        <p class="text-[11px] font-bold text-slate-500">
+          我的菜单 · <span id="dishCount" class="text-blue-600">0</span> 道
+        </p>
+        <p class="text-[10px] font-medium text-slate-400">勾选或手填 · 随时能改</p>
+      </div>
+
+      <ul id="dishList" class="mt-2.5 space-y-2" aria-live="polite"></ul>
+
+      <div id="dishEmpty" class="mt-2.5 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-8 text-center">
+        <p class="text-[12px] font-bold text-slate-500">还没有菜品</p>
+        <p class="mt-1 text-[11px] text-slate-400">在上面勾选几道，或者填个名字手动添加</p>
+      </div>
+
+      <div id="clearWrap" class="mt-4 hidden justify-center pb-2">
+        <button
+          id="clearBtn"
+          type="button"
+          class="text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/40"
+        >
+          清空全部菜品
+        </button>
+      </div>
+
+      <div class="sticky bottom-0 z-10 mt-auto bg-gradient-to-t from-[#f6f7f9] via-[#f6f7f9] to-[#f6f7f9]/0 px-1 pt-5 safe-bottom">
+        <button
+          id="startBtn"
+          type="button"
+          class="flex h-[56px] w-full items-center justify-center gap-1.5 rounded-[18px] bg-blue-600 text-[15px] font-bold text-white shadow-glow transition duration-200 hover:bg-blue-700 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+          disabled
+        >
+          <span id="startBtnLabel">开始使用</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <p id="setupFootNote" class="mt-3 text-center text-[10px] font-medium text-slate-400">
+          菜单与选择记录先保存在本机浏览器；登录后可多设备同步
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 状态一：首页 ==================== -->
+    <section id="homeScreen" class="screen is-active flex-col px-6 pt-6" aria-labelledby="homeTitle">
+      <header class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="grid h-10 w-10 place-items-center rounded-[14px] bg-blue-600 text-lg shadow-glow" aria-hidden="true">
+            🍚
+          </div>
+          <div>
+            <p class="text-[17px] font-extrabold leading-none tracking-tight text-slate-900">饭搭子</p>
+            <p class="mt-1.5 text-[9px] font-semibold tracking-[0.2em] text-slate-400">FAN DA ZI</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            id="historyBtn"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+            aria-label="查看历史记录"
+          >
+            <span class="text-[11px]" aria-hidden="true">📊</span>
+            <span>记录</span>
+            <span id="historyCount" class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">0</span>
+          </button>
+
+          <button
+            id="menuBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+            aria-label="管理我的菜单"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" stroke-linecap="round"></path>
+            </svg>
+            <span>菜单</span>
+            <span id="menuCount" class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 账号与同步状态：不改变原有主视觉，只增加一条轻量入口 -->
+      <div class="mt-4 flex items-center justify-between gap-2">
+        <button
+          id="accountBtn"
+          type="button"
+          data-account-open
+          class="flex min-w-0 items-center gap-2 rounded-full border border-slate-200/80 bg-white/80 py-1 pl-1 pr-3 text-left shadow-sm backdrop-blur transition hover:border-blue-200 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+          aria-label="打开账号与同步面板"
+        >
+          <span id="accountAvatar" class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-[12px]" aria-hidden="true">👤</span>
+          <span class="min-w-0">
+            <span id="accountLabel" class="block max-w-[150px] truncate text-[10.5px] font-bold leading-tight text-slate-700">本地模式</span>
+            <span id="accountSub" class="mt-0.5 block max-w-[150px] truncate text-[9px] font-medium leading-tight text-slate-400">登录后多设备同步</span>
+          </span>
+        </button>
+
+        <button
+          id="syncStatusBtn"
+          type="button"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-2.5 py-1.5 text-[9px] font-bold text-slate-500 shadow-sm backdrop-blur transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+          aria-label="同步状态，点击查看详情"
+        >
+          <span id="syncDot" class="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" aria-hidden="true"></span>
+          <span id="syncText">仅本机</span>
+        </button>
+      </div>
+
+      <div class="relative mt-10">
+        <div class="pointer-events-none absolute -right-12 -top-10 h-36 w-36 rounded-full bg-gradient-to-br from-amber-200/75 to-orange-100/10 blur-2xl" aria-hidden="true"></div>
+        <span class="hero-emoji pointer-events-none absolute right-0 top-9 select-none text-5xl opacity-20" aria-hidden="true">🍜</span>
+
+        <div class="relative">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">
+            <span aria-hidden="true">✦</span>
+            饭点灵感
+          </span>
+
+          <h1 id="homeTitle" class="mt-4 text-[38px] font-black leading-[1.16] tracking-[-0.045em] text-slate-900">
+            今天吃什么？
+          </h1>
+
+          <p class="mt-3 text-[14px] leading-6 text-slate-500">
+            别纠结了，把选择交给饭搭子。<br />
+            今天也要好好吃饭呀。
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8">
+        <div class="flex items-center justify-between">
+          <p class="text-[13px] font-bold text-slate-700">今天想吃哪一类？</p>
+          <button
+            id="clearFilterBtn"
+            type="button"
+            class="hidden text-[10px] font-bold text-blue-600 underline decoration-blue-200 underline-offset-4 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+          >
+            清除筛选
+          </button>
+        </div>
+
+        <div id="filterList" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="按品类筛选"></div>
+
+        <p id="filterHint" class="mt-2.5 text-[10px] font-medium text-slate-400" aria-live="polite">
+          不选就是全部，可多选
+        </p>
+      </div>
+
+      <div class="mt-auto pt-10 safe-bottom">
+        <div class="mb-3.5 flex items-center justify-center gap-1.5 text-[10px] font-medium text-slate-400">
+          <span class="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true"></span>
+          <span>随机推荐 · 不满意就换一个</span>
+        </div>
+
+        <button
+          id="pickBtn"
+          type="button"
+          class="group relative flex h-[58px] w-full items-center justify-center gap-2.5 rounded-[20px] bg-blue-600 px-5 text-[17px] font-bold text-white shadow-glow transition duration-200 hover:bg-blue-700 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30"
+        >
+          <span class="text-[18px]" aria-hidden="true">✨</span>
+          <span>AI 帮你选</span>
+          <svg class="absolute right-5 h-5 w-5 text-white/80 transition-transform duration-200 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+
+        <button
+          id="comboBtn"
+          type="button"
+          class="mt-2.5 flex h-[50px] w-full items-center justify-center gap-2 rounded-[18px] border border-slate-200 bg-white px-4 text-[13px] font-bold text-slate-600 shadow-sm transition duration-200 hover:border-blue-200 hover:text-blue-600 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20"
+        >
+          <span aria-hidden="true">🍱</span>
+          <span>随机搭配一餐</span>
+          <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">荤 · 素 · 汤</span>
+        </button>
+
+        <p id="comboTip" class="mt-2 text-center text-[10px] font-medium text-slate-400">
+          1 荤 + 1 素 + 1 汤 · 主食不在搭配里
+        </p>
+
+        <p id="homeFoot" class="mt-4 text-center text-[10px] font-medium text-slate-400">
+          菜单 0 道 · 记录仅保存在本机
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 状态二：推荐结果页 ==================== -->
+    <section id="resultScreen" class="screen flex-col" aria-labelledby="resultTitle">
+      <header class="flex items-center justify-between px-5 pt-6">
+        <button
+          id="backBtn"
+          type="button"
+          aria-label="返回首页"
+          class="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+        >
+          <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+
+        <div class="text-center">
+          <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-blue-500">Your pick</p>
+          <h2 id="resultTitle" class="mt-0.5 text-[15px] font-extrabold tracking-tight">今日推荐</h2>
+        </div>
+
+        <div class="grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-lg" aria-hidden="true">
+          ✨
+        </div>
+      </header>
+
+      <div class="flex flex-1 flex-col px-5">
+        <div class="mt-7 px-1">
+          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-600">饭搭子已就位</p>
+          <h2 class="mt-1.5 text-[26px] font-black leading-tight tracking-tight text-slate-900">这一份，稳了。</h2>
+          <p id="resultHint" class="mt-1.5 text-[11px] font-medium text-slate-400" aria-live="polite">
+            从你的菜单里，随机挑了一份。
+          </p>
+        </div>
+
+        <article id="dishCard" class="mt-4 overflow-hidden rounded-[26px] bg-white shadow-card">
+          <div id="dishCover" class="dish-cover relative h-[188px] overflow-hidden bg-gradient-to-br from-amber-100 via-orange-50 to-rose-100">
+                        <div class="pointer-events-none absolute inset-0 grid place-items-center">
+              <div id="dishPlate" class="grid h-[104px] w-[104px] place-items-center rounded-full bg-white/70 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.45)]">
+                <span id="dishMonogram" class="select-none text-[40px] font-black leading-none"></span>
+              </div>
+            </div>
+
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" aria-hidden="true"></div>
+
+            <div class="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-slate-800 shadow-sm backdrop-blur">
+              <span class="text-amber-500" aria-hidden="true">✦</span>
+              AI 今日推荐
+            </div>
+
+            <div class="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
+              <span aria-hidden="true">📋</span>
+              <span>来自我的菜单</span>
+            </div>
+          </div>
+
+          <div class="p-5">
+            <div class="flex items-start justify-between gap-4">
+              <div class="min-w-0">
+                <h3 id="dishNameEl" class="truncate text-[22px] font-black leading-snug tracking-tight text-slate-900">——</h3>
+                <p class="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-slate-400">
+                  <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                  <span id="dishCategory">—</span>
+                  <span>· 我的菜单</span>
+                </p>
+              </div>
+
+              <div class="shrink-0 text-right">
+                <p class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">参考价</p>
+                <p class="mt-0.5 font-black tracking-tight text-blue-600">
+                  <span id="priceSymbol" class="text-xs font-bold">¥</span><span id="dishPriceEl" class="text-[24px]">--</span>
+                </p>
+              </div>
+            </div>
+
+            <p class="mt-2 flex items-center gap-1 text-[10px] font-medium text-slate-400">
+              <span aria-hidden="true">👥</span>
+              <span>累计抽到 <span id="dishPicks" class="font-bold text-slate-600">0</span> 次</span>
+            </p>
+
+            <div class="mt-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5">
+              <div class="flex items-center justify-between">
+                <p class="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">营养估算</p>
+                <p class="text-[9px] font-medium text-slate-400">每份 · 仅供参考</p>
+              </div>
+
+              <div class="mt-2.5 flex items-center gap-3.5">
+                <div
+                  id="nutritionPie"
+                  class="relative h-[104px] w-[104px] shrink-0 rounded-full"
+                  role="img"
+                  aria-label="蛋白质、脂肪、碳水化合物占比"
+                >
+                  <div class="absolute inset-[17px] grid place-items-center rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(226,232,240,0.9)]">
+                    <div class="text-center">
+                      <p id="nutritionKcal" class="text-[19px] font-black leading-none tracking-tight text-slate-900">0</p>
+                      <p class="mt-1 text-[9px] font-bold text-slate-400">千卡</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="nutritionLegend" class="min-w-0 flex-1 space-y-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <div class="mt-auto pt-5 safe-bottom">
+          <div class="mb-3 flex items-center justify-between rounded-xl bg-blue-50/80 px-3 py-2 text-[10px] font-medium text-blue-700">
+            <span>营养按菜名估算，仅供参考</span>
+            <span id="todayTip" class="font-bold">今日抽到 0 次</span>
+          </div>
+
+          <button
+            id="acceptBtn"
+            type="button"
+            class="flex h-[56px] w-full items-center justify-center gap-1.5 rounded-[18px] bg-blue-600 px-4 text-[15px] font-bold text-white shadow-glow transition duration-200 hover:bg-blue-700 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30"
+          >
+            <span aria-hidden="true">✅</span>
+            <span>就这个</span>
+          </button>
+
+          <button
+            id="rerollBtn"
+            type="button"
+            class="mt-2.5 flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[18px] border border-slate-200 bg-white px-4 text-[13px] font-bold text-slate-600 shadow-sm transition duration-200 hover:border-blue-200 hover:text-blue-600 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20"
+          >
+            <span aria-hidden="true">🔄</span>
+            <span>换一个</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 状态二·B：随机搭配一餐 ==================== -->
+    <section id="comboScreen" class="screen flex-col" aria-labelledby="comboTitle">
+      <header class="flex items-center justify-between px-5 pt-6">
+        <button
+          id="comboBackBtn"
+          type="button"
+          aria-label="返回首页"
+          class="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+        >
+          <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+
+        <div class="text-center">
+          <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-blue-500">One meal</p>
+          <h2 id="comboTitle" class="mt-0.5 text-[15px] font-extrabold tracking-tight">随机搭配</h2>
+        </div>
+
+        <div class="grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-lg" aria-hidden="true">🍱</div>
+      </header>
+
+      <div class="flex flex-1 flex-col px-5">
+        <div class="mt-7 px-1">
+          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-600">一餐搭好</p>
+          <h2 class="mt-1.5 text-[26px] font-black leading-tight tracking-tight text-slate-900">这一餐，齐了。</h2>
+          <p id="comboHint" class="mt-1.5 text-[11px] font-medium text-slate-400" aria-live="polite">
+            按荤 + 素 + 汤搭配，主食单点
+          </p>
+        </div>
+
+        <article id="comboCard" class="mt-4 overflow-hidden rounded-[26px] bg-white shadow-card">
+          <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
+            <p class="text-[11px] font-bold text-slate-700">搭配清单</p>
+            <p class="text-[10px] font-medium text-slate-400">可在菜单里删改</p>
+          </div>
+
+          <ul id="comboList" class="space-y-2 px-3.5 py-3.5"></ul>
+
+          <div class="flex items-baseline justify-between border-t border-dashed border-slate-200 px-4 py-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">合计参考价</p>
+              <p id="comboTotalNote" class="mt-0.5 text-[9px] font-medium text-slate-400">—</p>
+            </div>
+            <p id="comboTotal" class="text-[22px] font-black tracking-tight text-blue-600">—</p>
+          </div>
+
+          <div class="border-t border-slate-100 px-4 py-3.5">
+            <div class="flex items-center justify-between">
+              <p class="text-[10px] font-bold text-slate-700">这一餐的营养估算</p>
+              <p class="text-[9px] font-medium text-slate-400">全部吃完 · 仅供参考</p>
+            </div>
+
+            <div class="mt-2.5 flex items-center gap-3.5">
+              <div
+                id="comboPie"
+                class="relative h-[96px] w-[96px] shrink-0 rounded-full"
+                role="img"
+                aria-label="这一餐蛋白质、脂肪、碳水化合物占比"
+              >
+                <div class="absolute inset-[15px] grid place-items-center rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(226,232,240,0.9)]">
+                  <div class="text-center">
+                    <p id="comboKcal" class="text-[17px] font-black leading-none tracking-tight text-slate-900">0</p>
+                    <p class="mt-1 text-[9px] font-bold text-slate-400">千卡</p>
+                  </div>
+                </div>
+              </div>
+
+              <div id="comboLegend" class="min-w-0 flex-1 space-y-1.5"></div>
+            </div>
+          </div>
+        </article>
+
+        <div class="mt-auto pt-5 safe-bottom">
+          <button
+            id="comboAcceptBtn"
+            type="button"
+            class="flex h-[56px] w-full items-center justify-center gap-1.5 rounded-[18px] bg-blue-600 px-4 text-[15px] font-bold text-white shadow-glow transition duration-200 hover:bg-blue-700 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30"
+          >
+            <span aria-hidden="true">✅</span>
+            <span>就这个套餐</span>
+          </button>
+
+          <button
+            id="comboRerollBtn"
+            type="button"
+            class="mt-2.5 flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[18px] border border-slate-200 bg-white px-4 text-[13px] font-bold text-slate-600 shadow-sm transition duration-200 hover:border-blue-200 hover:text-blue-600 active:scale-[0.985] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20"
+          >
+            <span aria-hidden="true">🔄</span>
+            <span>换一餐</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 状态四：历史记录 ==================== -->
+    <section id="historyScreen" class="screen flex-col" aria-labelledby="historyTitle">
+      <header class="flex items-center justify-between px-5 pt-6">
+        <button
+          id="historyBackBtn"
+          type="button"
+          aria-label="返回首页"
+          class="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+        >
+          <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+
+        <div class="text-center">
+          <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-blue-500">Food log</p>
+          <h2 id="historyTitle" class="mt-0.5 text-[15px] font-extrabold tracking-tight">历史记录</h2>
+        </div>
+
+        <div class="grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-lg" aria-hidden="true">📊</div>
+      </header>
+
+      <div class="flex flex-1 flex-col px-5 safe-bottom">
+        <!-- 周期 + 日期切换 -->
+        <article class="mt-4 rounded-[24px] bg-white p-3.5 shadow-card">
+          <div id="viewPicker" class="flex gap-1 rounded-2xl bg-slate-100 p-1" role="group" aria-label="查看周期"></div>
+
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <button
+              id="periodPrevBtn"
+              type="button"
+              aria-label="上一段时间"
+              class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 pb-0.5 text-[16px] font-bold text-slate-500 transition hover:bg-slate-200 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+            >
+              ‹
+            </button>
+
+            <label class="relative flex min-w-0 flex-1 cursor-pointer flex-col items-center">
+              <span id="periodLabel" class="max-w-full truncate text-[15px] font-extrabold tracking-tight text-slate-900">今天</span>
+              <span id="periodSub" class="mt-0.5 text-[9px] font-semibold text-slate-400">今天</span>
+              <input
+                id="dateJumpInput"
+                type="date"
+                class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                aria-label="按日期查找"
+              />
+            </label>
+
+            <button
+              id="periodNextBtn"
+              type="button"
+              aria-label="下一段时间"
+              class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 pb-0.5 text-[16px] font-bold text-slate-500 transition hover:bg-slate-200 active:scale-95 disabled:opacity-30 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+            >
+              ›
+            </button>
+          </div>
+
+          <p class="mt-2 text-center text-[9px] font-medium text-slate-400">点中间的日期，可以直接按日期查找</p>
+        </article>
+
+        <article class="mt-3 rounded-[24px] bg-white p-4 shadow-card">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold text-slate-700">膳食摄入</p>
+            <p id="statsRange" class="text-[9px] font-medium text-slate-400">—</p>
+          </div>
+
+          <div class="mt-3 flex items-center gap-3.5">
+            <div
+              id="statsPie"
+              class="relative h-[100px] w-[100px] shrink-0 rounded-full"
+              role="img"
+              aria-label="统计区间内蛋白质、脂肪、碳水化合物占比"
+            >
+              <div class="absolute inset-[16px] grid place-items-center rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(226,232,240,0.9)]">
+                <div class="text-center">
+                  <p id="statsKcal" class="text-[16px] font-black leading-none tracking-tight text-slate-900">0</p>
+                  <p class="mt-1 text-[9px] font-bold text-slate-400">总千卡</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="statsLegend" class="min-w-0 flex-1 space-y-1.5"></div>
+          </div>
+
+          <div class="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2.5 text-center">
+            <div>
+              <p id="statsMeals" class="text-[15px] font-extrabold leading-none text-slate-900">0</p>
+              <p class="mt-1 text-[9px] font-medium text-slate-400">记录餐次</p>
+            </div>
+            <div>
+              <p id="statsDays" class="text-[15px] font-extrabold leading-none text-slate-900">0</p>
+              <p class="mt-1 text-[9px] font-medium text-slate-400">有记录天数</p>
+            </div>
+            <div>
+              <p id="statsAvg" class="text-[15px] font-extrabold leading-none text-slate-900">0</p>
+              <p class="mt-1 text-[9px] font-medium text-slate-400">日均千卡</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="mt-3 rounded-[24px] bg-white p-4 shadow-card">
+          <div class="flex items-center justify-between">
+            <p id="detailTitle" class="text-[11px] font-bold text-slate-700">这一天的时间轴</p>
+            <p id="detailMeta" class="text-[9px] font-medium text-slate-400">共 0 餐</p>
+          </div>
+
+          <ol id="timelineList" class="mt-3 space-y-3 border-l border-slate-200 pl-4"></ol>
+          <div id="periodBars" class="mt-1 hidden space-y-1"></div>
+        </article>
+
+        <div class="mt-3 rounded-[24px] border border-amber-200/70 bg-amber-50/70 p-3.5">
+          <p class="flex items-center gap-1.5 text-[10px] font-bold text-amber-700">
+            <span aria-hidden="true">💡</span>
+            <span>搭配建议</span>
+          </p>
+          <p id="tipText" class="mt-1.5 text-[11px] leading-5 text-amber-800/80">—</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-6" aria-hidden="true">
+      <div
+        id="toastBody"
+        class="translate-y-2 rounded-full bg-slate-900/90 px-4 py-2 text-[12px] font-bold text-white opacity-0 shadow-lg transition duration-200"
+      >
+        已记录
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 账号与同步面板 ==================== -->
+  <div
+    id="accountOverlay"
+    class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-950/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="accountTitle"
+    aria-hidden="true"
+  >
+    <div
+      id="accountPanel"
+      class="relative max-h-[92dvh] w-full max-w-[400px] overflow-y-auto rounded-t-[28px] bg-[#f6f7f9] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-[28px] sm:pb-5"
+    >
+      <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" aria-hidden="true"></div>
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-blue-500">Account &amp; Sync</p>
+          <h2 id="accountTitle" class="mt-1 text-[20px] font-black tracking-tight text-slate-900">账号与同步</h2>
+        </div>
+        <button
+          id="accountCloseBtn"
+          type="button"
+          aria-label="关闭账号面板"
+          class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-[13px] font-bold text-slate-400 shadow-sm transition hover:text-slate-700 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+        >
+          ✕
+        </button>
+      </div>
+      <div id="accountBody" class="mt-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 通用确认弹窗（迁移 / 冲突 / 导入） ==================== -->
+  <div
+    id="dialogOverlay"
+    class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/50 p-5 backdrop-blur-[2px]"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="dialogTitle"
+    aria-hidden="true"
+  >
+    <div class="max-h-[88dvh] w-full max-w-[360px] overflow-y-auto rounded-[26px] bg-white p-5 shadow-2xl">
+      <h3 id="dialogTitle" class="text-[17px] font-black tracking-tight text-slate-900">提示</h3>
+      <div id="dialogBody" class="mt-2 text-[12px] leading-6 text-slate-500"></div>
+      <div id="dialogActions" class="mt-4 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 同步提示（不遮挡业务 toast） ==================== -->
+  <div id="noticeToast" class="pointer-events-none fixed inset-x-0 bottom-6 z-[70] flex justify-center px-6" aria-live="polite">
+    <div
+      id="noticeBody"
+      class="max-w-[360px] translate-y-2 rounded-2xl bg-slate-900/95 px-4 py-2.5 text-center text-[12px] font-semibold leading-5 text-white opacity-0 shadow-xl transition duration-200"
+    >
+      已同步
+    </div>
+  </div>
+
+  <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
+
+  <script src="vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/sync.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      /* ============================================================
+       * 存储层
+       * 说明：静态网页没有服务端，“后台记录”落在本机 localStorage。
+       * 若后续接入服务器，只需把 readStore / writeStore 换成接口请求，
+       * 其余逻辑（计数、渲染、营养估算）无需改动。
+       * ============================================================ */
+      const KEY_DISHES = 'fandazi.dishes.v1';
+      const KEY_STATS = 'fandazi.stats.v1';
+      const KEY_HISTORY = 'fandazi.history.v1';
+      const MAX_RECORDS = 500;
+
+      // 登录后数据按 user_id 分命名空间，退出后回到访客键；旧键永远不删除。
+      let storeScope = '';
+      let suspendStoreNotify = 0;
+
+      function scopedKey(key) {
+        return storeScope ? 'fandazi.u.' + storeScope + '.' + key : key;
+      }
+
+      const hasLocalStorage = (() => {
+        try {
+          const probe = '__fdz_probe__';
+          window.localStorage.setItem(probe, '1');
+          window.localStorage.removeItem(probe);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      })();
+
+      const memoryStore = {};
+
+      function readStore(key, fallback) {
+        const name = scopedKey(key);
+        if (!hasLocalStorage) {
+          return name in memoryStore ? memoryStore[name] : fallback;
+        }
+        try {
+          const raw = window.localStorage.getItem(name);
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch (error) {
+          return fallback;
+        }
+      }
+
+      function notifyStoreChanged(key) {
+        if (suspendStoreNotify > 0) return;
+        if (typeof window.FandaziStoreChanged === 'function') {
+          try {
+            window.FandaziStoreChanged(key);
+          } catch (error) {
+            /* 同步层异常不能影响原业务 */
+          }
+        }
+      }
+
+      function writeStore(key, value) {
+        const name = scopedKey(key);
+        if (!hasLocalStorage) {
+          memoryStore[name] = value;
+          notifyStoreChanged(key);
+          return;
+        }
+        try {
+          window.localStorage.setItem(name, JSON.stringify(value));
+        } catch (error) {
+          memoryStore[name] = value;
+        }
+        notifyStoreChanged(key);
+      }
+
+      function withStoreSilence(fn) {
+        suspendStoreNotify += 1;
+        try {
+          return fn();
+        } finally {
+          suspendStoreNotify -= 1;
+        }
+      }
+
+      /* ============================================================
+       * 工具函数
+       * ============================================================ */
+      const MAX_DISHES = 60;
+      const NAME_LIMIT = 16;
+
+      function pad2(num) {
+        return String(num).padStart(2, '0');
+      }
+
+      function todayKey() {
+        const now = new Date();
+        return now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+      }
+
+      function mealSlot(hour) {
+        if (hour < 10) return '早餐';
+        if (hour < 15) return '午餐';
+        if (hour < 21) return '晚餐';
+        return '夜宵';
+      }
+
+      // 大数字显示成“万”，避免饼图中间放不下
+      function formatKcal(value) {
+        const num = Math.round(Number(value) || 0);
+        if (num >= 10000) return (num / 10000).toFixed(1) + '万';
+        return String(num);
+      }
+
+      function makeId() {
+        return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (char) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[char]));
+      }
+
+      function formatPrice(price) {
+        if (price === null || price === undefined) return '';
+        return Number.isInteger(price) ? String(price) : price.toFixed(1);
+      }
+
+      function clampInt(value, min, max) {
+        const num = Math.floor(Number(value));
+        if (!Number.isFinite(num)) return min;
+        return Math.min(max, Math.max(min, num));
+      }
+
+      function hueOf(text) {
+        let hue = 0;
+        for (let i = 0; i < text.length; i += 1) {
+          hue = (hue * 31 + text.charCodeAt(i)) % 360;
+        }
+        return hue;
+      }
+
+      /* ============================================================
+       * 菜品类别（常识划分）
+       * 首页的选项由“我的菜单里出现过哪些类别”动态生成，
+       * 不预置任何口味/预算标签，各类别之间彼此独立。
+       * ============================================================ */
+      const CATEGORIES = [
+        { id: 'rice', label: '盖饭 · 拌饭', keys: ['饭', '盖浇', '便当', '套餐', '煲仔'] },
+        { id: 'noodle', label: '面 · 粉', keys: ['面', '粉', '米线', '馄饨', '抄手', '意面'] },
+        { id: 'hotpot', label: '麻辣烫 · 锅', keys: ['麻辣烫', '冒菜', '火锅', '香锅', '干锅', '串串', '麻辣拌'] },
+        { id: 'soup', label: '汤 · 粥', keys: ['汤', '粥', '羹', '砂锅', '煲', '炖'] },
+        { id: 'snack', label: '包子 · 饼', keys: ['包', '饼', '馒头', '花卷', '饺', '烧麦', '煎饼', '油条', '小吃'] },
+        { id: 'wok', label: '小炒 · 家常', keys: ['炒', '家常', '铁板', '干煸', '红烧', '卤', '鸡丁', '肉丝', '鱼香', '宫保'] },
+        { id: 'cold', label: '凉菜 · 凉拌', keys: ['凉拌', '凉菜'] },
+        { id: 'breakfast', label: '早餐 · 粥点', keys: [] },
+        { id: 'light', label: '轻食 · 沙拉', keys: ['沙拉', '轻食', '三明治', '水果', '酸奶', '杂粮'] },
+        { id: 'other', label: '其他', keys: [] }
+      ];
+
+      const CATEGORY_MAP = {};
+      CATEGORIES.forEach((category) => {
+        CATEGORY_MAP[category.id] = category;
+      });
+
+      // 猜测顺序：先具体、后宽泛，避免“炒饭”被判成小炒
+      const GUESS_ORDER = ['light', 'rice', 'noodle', 'hotpot', 'soup', 'snack', 'cold', 'wok'];
+
+      function guessCategory(name) {
+        const text = String(name || '');
+        for (let i = 0; i < GUESS_ORDER.length; i += 1) {
+          const category = CATEGORY_MAP[GUESS_ORDER[i]];
+          const hit = category.keys.some((key) => text.indexOf(key) !== -1);
+          if (hit) return category.id;
+        }
+        return 'other';
+      }
+
+      function categoryLabel(id) {
+        return CATEGORY_MAP[id] ? CATEGORY_MAP[id].label : CATEGORY_MAP.other.label;
+      }
+
+      /* ============================================================
+       * 预设菜谱库（第一个界面可直接勾选）
+       * kind：staple 主食 / meat 荤菜 / veg 素菜 / soup 汤品，
+       * 用于首页「随机搭配一餐」的荤素汤搭配。
+       * ============================================================ */
+      const PRESET_GROUPS = [
+        {
+          id: 'banfan',
+          title: '拌饭类',
+          emoji: '🍚',
+          category: 'rice',
+          kind: 'staple',
+          items: [
+            '卤肉拌饭', '黑椒牛柳拌饭', '照烧鸡排拌饭', '咖喱鸡拌饭',
+            '鱼香肉丝拌饭', '酸菜肉丝拌饭', '青椒肉丝拌饭', '番茄炒蛋拌饭',
+            '土豆牛肉拌饭', '腊味拌饭', '韩式拌饭', '鸡柳拌饭'
+          ]
+        },
+        {
+          id: 'baozaifan',
+          title: '煲仔饭类',
+          emoji: '🍲',
+          category: 'rice',
+          kind: 'staple',
+          items: [
+            '广式腊味煲仔饭', '滑鸡煲仔饭', '排骨煲仔饭', '牛肉煲仔饭',
+            '双拼煲仔饭（腊味+滑鸡）', '香菇滑鸡煲仔饭', '豉汁排骨煲仔饭', '腊肠煲仔饭'
+          ]
+        },
+        {
+          id: 'malatang',
+          title: '麻辣烫 / 冒菜食材',
+          emoji: '🌶️',
+          category: 'hotpot',
+          kind: 'meat',
+          items: []
+        },
+        {
+          id: 'tedang',
+          title: '其他特色档口',
+          emoji: '🍜',
+          items: [
+            { name: '黄焖鸡米饭', category: 'rice', kind: 'staple' },
+            { name: '螺蛳粉', category: 'noodle', kind: 'staple' },
+            { name: '酸辣粉', category: 'noodle', kind: 'staple' },
+            { name: '兰州拉面', category: 'noodle', kind: 'staple' },
+            { name: '重庆小面', category: 'noodle', kind: 'staple' },
+            { name: '炒面', category: 'noodle', kind: 'staple' },
+            { name: '炒饭', category: 'rice', kind: 'staple' },
+            { name: '杂粮煎饼', category: 'snack', kind: 'staple' },
+            { name: '手抓饼', category: 'snack', kind: 'staple' }
+          ]
+        },
+        {
+          id: 'meat',
+          title: '常规菜 · 荤菜',
+          emoji: '🍗',
+          category: 'wok',
+          kind: 'meat',
+          items: [
+            '红烧鸡腿', '卤鸭腿', '糖醋里脊', '鱼香肉丝', '宫保鸡丁', '黄焖鸡块',
+            '青椒肉丝', '木耳炒鸡', '小炒肉', '回锅肉', '红烧排骨', '土豆烧肉',
+            '红烧鱼块', '韭黄炒蛋', '韭菜炒蛋', '平菇炒蛋', '蒸水蛋', '香干炒肉',
+            '芹菜炒肉丝'
+          ]
+        },
+        {
+          id: 'veg',
+          title: '常规菜 · 素菜',
+          emoji: '🥬',
+          category: 'wok',
+          kind: 'veg',
+          items: [
+            '番茄炒蛋', '清炒油麦菜', '手撕包菜', '炒豆芽', '清炒西兰花', '干煸豆角',
+            '蒜蓉生菜', '炒藕片', '炒茼蒿', '炒西葫芦', '炒包菜', '炒小白菜',
+            '炒空心菜', '炒花菜', '炒菠菜', '炒白萝卜丝', '炒豆干', '红烧豆腐',
+            '香煎豆腐', '白菜炖粉条', '木耳炒山药', '香菇青菜'
+          ]
+        },
+        {
+          id: 'cold',
+          title: '常规菜 · 凉拌菜',
+          emoji: '🥗',
+          category: 'cold',
+          kind: 'veg',
+          items: ['凉拌黄瓜', '凉拌海带丝', '凉拌木耳', '凉拌西红柿', '凉拌三丝', '凉拌藕片']
+        },
+        {
+          id: 'soup',
+          title: '常规菜 · 汤品',
+          emoji: '🥣',
+          category: 'soup',
+          kind: 'soup',
+          items: [
+            '紫菜蛋花汤', '冬瓜汤', '丝瓜蛋汤', '番茄汤', '青菜豆腐汤',
+            '萝卜丝汤', '冬瓜丸子汤', '海带排骨汤', '菌菇汤', '豆腐羹'
+          ]
+        },
+        {
+          id: 'breakfast',
+          title: '早餐',
+          emoji: '🍳',
+          category: 'breakfast',
+          kind: 'breakfast',
+          items: [
+            '白粥', '小米粥', '黑米粥', '南瓜粥', '皮蛋瘦肉粥', '豆浆', '牛奶',
+            '茶叶蛋', '水煮蛋', '肉包', '青菜包', '豆沙包', '小笼包', '烧麦',
+            '花卷', '馒头', '油条', '蒸玉米', '蒸红薯', '蒸紫薯', '蒸南瓜', '咸菜', '萝卜干'
+          ]
+        }
+      ];
+
+      const KINDS = ['staple', 'meat', 'veg', 'soup', 'breakfast', 'other'];
+
+      const KIND_LABEL = {
+        staple: '主食',
+        meat: '荤菜',
+        veg: '素菜',
+        soup: '汤品',
+        breakfast: '早餐',
+        other: '其他'
+      };
+
+      const PRESETS = PRESET_GROUPS.map((group) => ({
+        id: group.id,
+        title: group.title,
+        emoji: group.emoji,
+        items: group.items.map((item) => {
+          if (typeof item === 'string') {
+            return {
+              name: item,
+              category: group.category || guessCategory(item),
+              kind: group.kind || null
+            };
+          }
+          return {
+            name: item.name,
+            category: item.category || group.category || guessCategory(item.name),
+            kind: item.kind || group.kind || null
+          };
+        })
+      }));
+
+      const PRESET_NAMES = PRESETS.reduce((set, group) => {
+        group.items.forEach((item) => set.add(item.name));
+        return set;
+      }, new Set());
+
+      const MEAT_PATTERN = /肉|鸡|鸭|鱼|虾|排骨|牛|猪|里脊|蹄|腊|肠|蛋|丸|柳/;
+
+      // 一道菜属于哪一类：优先用记录的 kind，没有就按类别推断
+      function kindOf(dish) {
+        if (!dish) return 'other';
+        if (KINDS.indexOf(dish.kind) !== -1) return dish.kind;
+
+        const category = dish.category;
+        if (category === 'rice' || category === 'noodle' || category === 'snack') return 'staple';
+        if (category === 'soup') return 'soup';
+        if (category === 'cold' || category === 'light') return 'veg';
+        if (category === 'breakfast') return 'breakfast';
+        if (category === 'hotpot') return 'meat';
+        if (category === 'wok') return MEAT_PATTERN.test(String(dish.name || '')) ? 'meat' : 'veg';
+        return 'other';
+      }
+
+      /* ============================================================
+       * 营养估算（一份 / 人的克数）
+       * 纯前端估算：类别打底 + 菜名里的做法词修正，只用来展示占比
+       * ============================================================ */
+      const MACRO_BASE = {
+        staple: { protein: 24, fat: 16, carbs: 80 },
+        meat: { protein: 22, fat: 20, carbs: 12 },
+        veg: { protein: 5, fat: 9, carbs: 12 },
+        soup: { protein: 7, fat: 5, carbs: 9 },
+        breakfast: { protein: 8, fat: 7, carbs: 32 },
+        other: { protein: 8, fat: 8, carbs: 28 }
+      };
+
+      // 差异太大的单品单独给值：[蛋白, 脂肪, 碳水]
+      const MACRO_OVERRIDE = {
+        '豆浆': [7, 4, 10],
+        '牛奶': [8, 6, 12],
+        '白粥': [4, 1, 30],
+        '小米粥': [4, 1, 32],
+        '黑米粥': [5, 1, 34],
+        '南瓜粥': [4, 1, 33],
+        '皮蛋瘦肉粥': [9, 4, 36],
+        '茶叶蛋': [7, 6, 1],
+        '水煮蛋': [7, 5, 1],
+        '肉包': [9, 9, 35],
+        '青菜包': [6, 5, 33],
+        '豆沙包': [6, 4, 42],
+        '小笼包': [10, 10, 32],
+        '烧麦': [8, 9, 30],
+        '花卷': [6, 4, 38],
+        '馒头': [6, 2, 40],
+        '油条': [5, 14, 30],
+        '蒸玉米': [4, 2, 28],
+        '蒸红薯': [2, 1, 30],
+        '蒸紫薯': [3, 1, 32],
+        '蒸南瓜': [1, 1, 12],
+        '咸菜': [1, 1, 4],
+        '萝卜干': [1, 1, 5],
+        '炒饭': [15, 18, 78],
+        '炒面': [16, 20, 85],
+        '杂粮煎饼': [9, 12, 52],
+        '手抓饼': [7, 16, 42],
+        '凉拌黄瓜': [2, 4, 6],
+        '凉拌西红柿': [2, 2, 10],
+        '凉拌木耳': [3, 5, 8],
+        '凉拌海带丝': [2, 4, 7],
+        '冬瓜汤': [2, 2, 5],
+        '紫菜蛋花汤': [6, 4, 6],
+        '番茄汤': [2, 2, 7],
+        '萝卜丝汤': [2, 2, 6],
+        '豆腐羹': [9, 5, 12]
+      };
+
+      function estimateMacros(dish) {
+        const name = dish ? String(dish.name || '') : '';
+        if (MACRO_OVERRIDE[name]) {
+          const preset = MACRO_OVERRIDE[name];
+          return { protein: preset[0], fat: preset[1], carbs: preset[2] };
+        }
+
+        const base = MACRO_BASE[kindOf(dish)] || MACRO_BASE.other;
+        let protein = base.protein;
+        let fat = base.fat;
+        let carbs = base.carbs;
+
+        if (name.indexOf('腊味') !== -1 || name.indexOf('腊肠') !== -1) { fat += 7; protein += 2; }
+        if (name.indexOf('红烧') !== -1) { fat += 4; carbs += 3; }
+        if (name.indexOf('糖醋') !== -1) { fat += 4; carbs += 6; }
+        if (name.indexOf('干煸') !== -1) { fat += 5; }
+        if (name.indexOf('回锅') !== -1) { fat += 6; }
+        if (name.indexOf('照烧') !== -1) { carbs += 5; }
+        if (name.indexOf('咖喱') !== -1) { fat += 2; carbs += 4; }
+        if (name.indexOf('黑椒') !== -1) { fat += 2; }
+        if (name.indexOf('煲仔') !== -1) { fat += 5; carbs += 10; }
+        if (name.indexOf('拌饭') !== -1) { fat += 3; carbs += 8; }
+        if (name.indexOf('面') !== -1 || name.indexOf('粉') !== -1) { carbs += 8; fat -= 4; }
+        if (name.indexOf('蒸') === 0 || name.indexOf('水煮') !== -1) { fat -= 3; }
+        if (name.indexOf('清炒') !== -1 || name.indexOf('蒜蓉') !== -1 || name.indexOf('白灼') !== -1) { fat -= 3; }
+        if (name.indexOf('排骨') !== -1) { fat += 3; protein += 2; }
+        if (name.indexOf('牛') !== -1) { protein += 3; fat += 2; }
+        if (name.indexOf('豆腐') !== -1) { protein += 3; fat -= 1; }
+
+        // 按名字给一个稳定的 ±8% 浮动，让每道菜的数字略有差别
+        const jitter = 0.92 + (hueOf(name) % 17) / 100;
+        return {
+          protein: Math.max(1, Math.round(protein * jitter)),
+          fat: Math.max(1, Math.round(fat * jitter)),
+          carbs: Math.max(1, Math.round(carbs * jitter))
+        };
+      }
+
+      // 蛋白 4 kcal/g，脂肪 9 kcal/g，碳水 4 kcal/g
+      function summarizeMacros(macros) {
+        const proteinKcal = macros.protein * 4;
+        const fatKcal = macros.fat * 9;
+        const carbsKcal = macros.carbs * 4;
+        const total = proteinKcal + fatKcal + carbsKcal || 1;
+        return {
+          kcal: Math.round(total),
+          shares: {
+            protein: proteinKcal / total,
+            fat: fatKcal / total,
+            carbs: carbsKcal / total
+          }
+        };
+      }
+
+      function sumMacros(list) {
+        const total = { protein: 0, fat: 0, carbs: 0 };
+        (list || []).forEach((dish) => {
+          const macros = estimateMacros(dish);
+          total.protein += macros.protein;
+          total.fat += macros.fat;
+          total.carbs += macros.carbs;
+        });
+        return {
+          protein: Math.round(total.protein),
+          fat: Math.round(total.fat),
+          carbs: Math.round(total.carbs)
+        };
+      }
+
+      // 画占比饼图 + 图例
+      function paintMacros(options) {
+        const macros = options.macros;
+        const summary = summarizeMacros(macros);
+        const proteinEnd = summary.shares.protein * 100;
+        const fatEnd = proteinEnd + summary.shares.fat * 100;
+
+        options.pie.style.background = 'conic-gradient(' +
+          '#3b82f6 0% ' + proteinEnd.toFixed(2) + '%, ' +
+          '#f59e0b ' + proteinEnd.toFixed(2) + '% ' + fatEnd.toFixed(2) + '%, ' +
+          '#10b981 ' + fatEnd.toFixed(2) + '% 100%)';
+
+        options.kcal.textContent = formatKcal(summary.kcal);
+
+        const rows = [
+          { label: '蛋白质', grams: macros.protein, share: summary.shares.protein, color: '#3b82f6' },
+          { label: '脂肪', grams: macros.fat, share: summary.shares.fat, color: '#f59e0b' },
+          { label: '碳水', grams: macros.carbs, share: summary.shares.carbs, color: '#10b981' }
+        ];
+
+        options.legend.innerHTML = rows.map((row) => {
+          return '<div class="flex items-center gap-1.5">' +
+            '<span class="h-2 w-2 shrink-0 rounded-full" style="background:' + row.color + '"></span>' +
+            '<span class="w-9 shrink-0 text-[10px] font-bold text-slate-500">' + row.label + '</span>' +
+            '<span class="flex-1 text-right text-[11px] font-extrabold text-slate-800">' + row.grams + 'g</span>' +
+            '<span class="w-9 shrink-0 text-right text-[10px] font-semibold text-slate-400">' +
+              Math.round(row.share * 100) + '%</span>' +
+            '</div>';
+        }).join('');
+
+        options.pie.setAttribute('aria-label',
+          '蛋白质 ' + macros.protein + ' 克，占 ' + Math.round(summary.shares.protein * 100) + '%；' +
+          '脂肪 ' + macros.fat + ' 克，占 ' + Math.round(summary.shares.fat * 100) + '%；' +
+          '碳水 ' + macros.carbs + ' 克，占 ' + Math.round(summary.shares.carbs * 100) + '%；' +
+          '合计约 ' + summary.kcal + ' 千卡');
+      }
+
+      /* 随机生成菜名用的词库 */
+      const IDEA_METHODS = [
+        '黑椒', '照烧', '咖喱', '鱼香', '宫保', '红烧', '糖醋', '干煸', '蒜蓉',
+        '清炒', '小炒', '黄焖', '香辣', '孜然', '藤椒', '蚝油', '豉汁', '酸辣',
+        '番茄', '香菇', '椒盐', '豆豉'
+      ];
+      const IDEA_MEAT_MAIN = [
+        '牛柳', '鸡排', '鸡腿', '排骨', '里脊', '肉丝', '鸡丁', '鱼块',
+        '虾仁', '肥牛', '腊味', '叉烧', '牛腩', '肉片', '鸡翅', '鱿鱼'
+      ];
+      const IDEA_VEG_MAIN = [
+        '茄子', '豆角', '土豆', '藕片', '西兰花', '平菇', '四季豆', '娃娃菜',
+        '豆腐', '山药', '木耳', '金针菇', '油麦菜', '包菜', '菠菜', '冬瓜',
+        '番茄', '芹菜', '香干', '豆芽'
+      ];
+      const IDEA_BOWL = ['拌饭', '盖饭', '煲仔饭', '炒饭', '盖浇饭'];
+      const IDEA_NOODLE = ['拌面', '炒面', '汤面', '盖浇面'];
+      const IDEA_SOUP_A = ['番茄', '冬瓜', '紫菜', '菌菇', '萝卜', '丝瓜', '海带', '青菜'];
+      const IDEA_SOUP_B = ['蛋花', '排骨', '丸子', '豆腐', '肉片', '虾皮'];
+
+      /* ============================================================
+       * 数据模型
+       * 菜品：{ id, name, price, category, kind }
+       * 统计：{ [dishId]: { total, today, day } }
+       * ============================================================ */
+      function normalizeDishes(raw) {
+        if (!Array.isArray(raw)) return [];
+        const seen = new Set();
+        const result = [];
+
+        raw.forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          const name = String(item.name || '').trim().slice(0, NAME_LIMIT);
+          if (!name || seen.has(name)) return;
+          seen.add(name);
+
+          const priceNumber = Number(item.price);
+          const price = item.price === null || item.price === undefined || item.price === ''
+            ? null
+            : (Number.isFinite(priceNumber) && priceNumber >= 0 ? Math.round(priceNumber * 10) / 10 : null);
+
+          result.push({
+            id: typeof item.id === 'string' && item.id ? item.id : makeId(),
+            name: name,
+            price: price,
+            category: CATEGORY_MAP[item.category] ? item.category : guessCategory(name),
+            kind: KINDS.indexOf(item.kind) !== -1 ? item.kind : null
+          });
+        });
+
+        return result.slice(0, MAX_DISHES);
+      }
+
+      function normalizeStats(raw) {
+        const day = todayKey();
+        const result = {};
+        if (!raw || typeof raw !== 'object') return result;
+
+        Object.keys(raw).forEach((key) => {
+          const item = raw[key];
+          if (!item || typeof item !== 'object') return;
+          const isToday = item.day === day;
+          result[key] = {
+            total: clampInt(item.total, 0, 9999),
+            today: isToday ? clampInt(item.today, 0, 9999) : 0,
+            day: day
+          };
+        });
+
+        return result;
+      }
+
+      // 吃饭记录：{ id, at, day, time, hour, source, items: [{ name, kind, category, protein, fat, carbs }] }
+      function normalizeHistory(raw) {
+        if (!Array.isArray(raw)) return [];
+        const result = [];
+
+        raw.forEach((record) => {
+          if (!record || typeof record !== 'object') return;
+          if (!Array.isArray(record.items) || record.items.length === 0) return;
+
+          const at = Number(record.at);
+          if (!Number.isFinite(at) || at <= 0) return;
+
+          const items = record.items
+            .filter((item) => item && typeof item.name === 'string' && item.name)
+            .map((item) => ({
+              name: String(item.name).slice(0, NAME_LIMIT),
+              kind: KINDS.indexOf(item.kind) !== -1 ? item.kind : 'other',
+              category: CATEGORY_MAP[item.category] ? item.category : 'other',
+              protein: clampInt(item.protein, 0, 999),
+              fat: clampInt(item.fat, 0, 999),
+              carbs: clampInt(item.carbs, 0, 999)
+            }));
+
+          if (items.length === 0) return;
+
+          const date = new Date(at);
+          result.push({
+            id: typeof record.id === 'string' && record.id ? record.id : 'r' + at.toString(36),
+            at: at,
+            day: date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()),
+            time: pad2(date.getHours()) + ':' + pad2(date.getMinutes()),
+            hour: date.getHours(),
+            source: record.source === 'combo' ? 'combo' : 'single',
+            items: items
+          });
+        });
+
+        result.sort((a, b) => b.at - a.at);
+        return result.slice(0, MAX_RECORDS);
+      }
+
+      let dishes = normalizeDishes(readStore(KEY_DISHES, []));
+      let stats = normalizeStats(readStore(KEY_STATS, {}));
+      let history = normalizeHistory(readStore(KEY_HISTORY, []));
+
+      function statOf(dishId) {
+        if (!stats[dishId] || stats[dishId].day !== todayKey()) {
+          stats[dishId] = { total: stats[dishId] ? stats[dishId].total : 0, today: 0, day: todayKey() };
+        }
+        return stats[dishId];
+      }
+
+      function bumpStat(dishId) {
+        const current = statOf(dishId);
+        current.total += 1;
+        current.today += 1;
+        writeStore(KEY_STATS, stats);
+        return current;
+      }
+
+      function pruneStats() {
+        const alive = new Set(dishes.map((dish) => dish.id));
+        let changed = false;
+        Object.keys(stats).forEach((key) => {
+          if (!alive.has(key)) {
+            delete stats[key];
+            changed = true;
+          }
+        });
+        if (changed) writeStore(KEY_STATS, stats);
+      }
+
+      function totalPicks() {
+        return Object.keys(stats).reduce((sum, key) => sum + (stats[key].total || 0), 0);
+      }
+
+      // 今日累计：用于首页底部提示
+      function todayPicks() {
+        return Object.keys(stats).reduce((sum, key) => sum + (stats[key].day === todayKey() ? stats[key].today : 0), 0);
+      }
+
+      /* ============================================================
+       * 吃饭记录（历史 / 统计的数据层）
+       * ============================================================ */
+      function macrosOfRecord(record) {
+        const total = { protein: 0, fat: 0, carbs: 0 };
+        record.items.forEach((item) => {
+          total.protein += item.protein;
+          total.fat += item.fat;
+          total.carbs += item.carbs;
+        });
+        return total;
+      }
+
+      function recordKcal(record) {
+        return summarizeMacros(macrosOfRecord(record)).kcal;
+      }
+
+      function makeRecord(dishOrList, source) {
+        const list = Array.isArray(dishOrList) ? dishOrList : [dishOrList];
+        const now = new Date();
+
+        return {
+          id: 'r' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+          at: now.getTime(),
+          day: todayKey(),
+          time: pad2(now.getHours()) + ':' + pad2(now.getMinutes()),
+          hour: now.getHours(),
+          source: source === 'combo' ? 'combo' : 'single',
+          items: list.map((dish) => {
+            const macros = estimateMacros(dish);
+            return {
+              name: dish.name,
+              kind: kindOf(dish),
+              category: dish.category,
+              protein: macros.protein,
+              fat: macros.fat,
+              carbs: macros.carbs
+            };
+          })
+        };
+      }
+
+      function saveRecord(record) {
+        history.unshift(record);
+        history = history.slice(0, MAX_RECORDS);
+        writeStore(KEY_HISTORY, history);
+        refreshHistoryBadge();
+      }
+
+      /* ---------- 日期范围工具（历史页用） ---------- */
+      function parseDay(day) {
+        const parts = String(day).split('-');
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+      }
+
+      function keyOf(date) {
+        return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+      }
+
+      function shiftDay(day, offset) {
+        const date = parseDay(day);
+        date.setDate(date.getDate() + offset);
+        return keyOf(date);
+      }
+
+      // 周一作为一周第一天
+      function startOfWeek(day) {
+        const date = parseDay(day);
+        const offset = (date.getDay() + 6) % 7;
+        date.setDate(date.getDate() - offset);
+        return keyOf(date);
+      }
+
+      function endOfMonth(day) {
+        const date = parseDay(day);
+        date.setDate(1);
+        date.setMonth(date.getMonth() + 1);
+        date.setDate(0);
+        return keyOf(date);
+      }
+
+      function shiftMonth(day, offset) {
+        const date = parseDay(day);
+        date.setDate(1);
+        date.setMonth(date.getMonth() + offset);
+        return keyOf(date);
+      }
+
+      function shiftYear(day, offset) {
+        const date = parseDay(day);
+        date.setDate(1);
+        date.setMonth(0);
+        date.setFullYear(date.getFullYear() + offset);
+        return keyOf(date);
+      }
+
+      function rangeFor(view, day) {
+        if (view === 'week') {
+          const start = startOfWeek(day);
+          return { start: start, end: shiftDay(start, 6) };
+        }
+        if (view === 'month') {
+          return { start: String(day).slice(0, 8) + '01', end: endOfMonth(day) };
+        }
+        if (view === 'year') {
+          return { start: String(day).slice(0, 5) + '01-01', end: String(day).slice(0, 5) + '12-31' };
+        }
+        return { start: day, end: day };
+      }
+
+      function recordsInRange(range) {
+        return history.filter((record) => record.day >= range.start && record.day <= range.end);
+      }
+
+      /* ============================================================
+       * 元素引用
+       * ============================================================ */
+      const setupScreen = document.getElementById('setupScreen');
+      const homeScreen = document.getElementById('homeScreen');
+      const resultScreen = document.getElementById('resultScreen');
+
+      const setupBackBtn = document.getElementById('setupBackBtn');
+      const setupKicker = document.getElementById('setupKicker');
+      const setupTitle = document.getElementById('setupTitle');
+      const setupDesc = document.getElementById('setupDesc');
+      const setupFootNote = document.getElementById('setupFootNote');
+
+      const dishForm = document.getElementById('dishForm');
+      const dishNameInput = document.getElementById('dishName');
+      const dishPriceInput = document.getElementById('dishPrice');
+      const formTip = document.getElementById('formTip');
+      const catPicker = document.getElementById('catPicker');
+      const catHint = document.getElementById('catHint');
+      const submitDishIcon = document.getElementById('submitDishIcon');
+      const submitDishLabel = document.getElementById('submitDishLabel');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+      const dishList = document.getElementById('dishList');
+      const dishEmpty = document.getElementById('dishEmpty');
+      const dishCountEl = document.getElementById('dishCount');
+      const startBtn = document.getElementById('startBtn');
+      const startBtnLabel = document.getElementById('startBtnLabel');
+      const clearWrap = document.getElementById('clearWrap');
+      const clearBtn = document.getElementById('clearBtn');
+
+      const presetGroups = document.getElementById('presetGroups');
+      const presetSelectedCount = document.getElementById('presetSelectedCount');
+      const presetRandomBtn = document.getElementById('presetRandomBtn');
+      const presetToggleAllBtn = document.getElementById('presetToggleAllBtn');
+      const presetResetBtn = document.getElementById('presetResetBtn');
+
+      const ideaCard = document.getElementById('ideaCard');
+      const ideaName = document.getElementById('ideaName');
+      const ideaMeta = document.getElementById('ideaMeta');
+      const ideaRerollBtn = document.getElementById('ideaRerollBtn');
+      const ideaAddBtn = document.getElementById('ideaAddBtn');
+
+      const menuBtn = document.getElementById('menuBtn');
+      const menuCountEl = document.getElementById('menuCount');
+      const homeFoot = document.getElementById('homeFoot');
+
+      const filterList = document.getElementById('filterList');
+      const filterHint = document.getElementById('filterHint');
+      const clearFilterBtn = document.getElementById('clearFilterBtn');
+      const pickBtn = document.getElementById('pickBtn');
+      const comboBtn = document.getElementById('comboBtn');
+      const comboTip = document.getElementById('comboTip');
+
+      const backBtn = document.getElementById('backBtn');
+      const acceptBtn = document.getElementById('acceptBtn');
+      const rerollBtn = document.getElementById('rerollBtn');
+      const resultHint = document.getElementById('resultHint');
+      const todayTip = document.getElementById('todayTip');
+
+      const dishCard = document.getElementById('dishCard');
+      const dishCover = document.getElementById('dishCover');
+      const dishPlate = document.getElementById('dishPlate');
+      const dishNameEl = document.getElementById('dishNameEl');
+      const priceSymbol = document.getElementById('priceSymbol');
+      const dishPriceEl = document.getElementById('dishPriceEl');
+      const dishPicks = document.getElementById('dishPicks');
+      const dishCategory = document.getElementById('dishCategory');
+      const dishMonogram = document.getElementById('dishMonogram');
+
+      const nutritionPie = document.getElementById('nutritionPie');
+      const nutritionKcal = document.getElementById('nutritionKcal');
+      const nutritionLegend = document.getElementById('nutritionLegend');
+
+      const comboScreen = document.getElementById('comboScreen');
+      const comboBackBtn = document.getElementById('comboBackBtn');
+      const comboCard = document.getElementById('comboCard');
+      const comboList = document.getElementById('comboList');
+      const comboHint = document.getElementById('comboHint');
+      const comboTotal = document.getElementById('comboTotal');
+      const comboTotalNote = document.getElementById('comboTotalNote');
+      const comboAcceptBtn = document.getElementById('comboAcceptBtn');
+      const comboRerollBtn = document.getElementById('comboRerollBtn');
+
+      const comboPie = document.getElementById('comboPie');
+      const comboKcal = document.getElementById('comboKcal');
+      const comboLegend = document.getElementById('comboLegend');
+
+      const historyBtn = document.getElementById('historyBtn');
+      const historyCount = document.getElementById('historyCount');
+      const historyScreen = document.getElementById('historyScreen');
+      const historyBackBtn = document.getElementById('historyBackBtn');
+      const viewPicker = document.getElementById('viewPicker');
+      const periodPrevBtn = document.getElementById('periodPrevBtn');
+      const periodNextBtn = document.getElementById('periodNextBtn');
+      const periodLabel = document.getElementById('periodLabel');
+      const periodSub = document.getElementById('periodSub');
+      const dateJumpInput = document.getElementById('dateJumpInput');
+      const statsPie = document.getElementById('statsPie');
+      const statsKcal = document.getElementById('statsKcal');
+      const statsLegend = document.getElementById('statsLegend');
+      const statsRange = document.getElementById('statsRange');
+      const statsMeals = document.getElementById('statsMeals');
+      const statsDays = document.getElementById('statsDays');
+      const statsAvg = document.getElementById('statsAvg');
+      const detailTitle = document.getElementById('detailTitle');
+      const detailMeta = document.getElementById('detailMeta');
+      const timelineList = document.getElementById('timelineList');
+      const periodBars = document.getElementById('periodBars');
+      const tipText = document.getElementById('tipText');
+
+      const toast = document.getElementById('toast');
+      const toastBody = document.getElementById('toastBody');
+
+      /* ============================================================
+       * 状态
+       * ============================================================ */
+      let draft = [];            // 菜单编辑草稿
+      let setupMode = 'first';   // first | edit
+      let currentDish = null;
+      let activeCats = new Set(); // 首页选中的类别（可多选）
+      let editingId = null;       // 正在编辑的菜品 id
+      let pickedCategory = 'other';
+      let catTouched = false;     // 用户是否手动选过类别
+
+      const presetOpen = { banfan: true }; // 预设菜谱分组展开状态
+      let ideaDish = null;                 // 随机生成出来的菜名
+      let currentCombo = [];               // 随机搭配的一餐
+      let historyView = 'day';             // 查看周期：day | week | month | year
+      let anchorDate = todayKey();         // 当前查看的基准日期
+      let currentScreen = 'home';          // setup | home | result | combo | history
+      let cloudFootNote = '记录仅保存在本机'; // 由云端同步层动态更新
+
+      /* ============================================================
+       * 页面切换
+       * ============================================================ */
+      function showScreen(name) {
+        currentScreen = name;
+        setupScreen.classList.toggle('is-active', name === 'setup');
+        homeScreen.classList.toggle('is-active', name === 'home');
+        resultScreen.classList.toggle('is-active', name === 'result');
+        comboScreen.classList.toggle('is-active', name === 'combo');
+        historyScreen.classList.toggle('is-active', name === 'history');
+
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+
+      /* ============================================================
+       * 菜单设置页
+       * ============================================================ */
+      function showTip(message) {
+        formTip.textContent = message;
+        formTip.classList.remove('hidden');
+      }
+
+      function hideTip() {
+        formTip.textContent = '';
+        formTip.classList.add('hidden');
+      }
+
+      function resetForm() {
+        dishNameInput.value = '';
+        dishPriceInput.value = '';
+        editingId = null;
+        pickedCategory = 'other';
+        catTouched = false;
+        submitDishIcon.textContent = '＋';
+        submitDishLabel.textContent = '添加这道菜';
+        cancelEditBtn.style.display = 'none';
+        hideTip();
+        renderCatPicker();
+      }
+
+      function renderCatPicker() {
+        catPicker.innerHTML = CATEGORIES.map((category) => {
+          const on = category.id === pickedCategory;
+          return '<button type="button" data-cat="' + category.id + '" aria-pressed="' + on + '" ' +
+            'class="quick-tag inline-flex h-8 shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 hover:border-blue-200 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30' +
+            (on ? ' is-active' : '') + '">' +
+            escapeHtml(category.label) +
+            '</button>';
+        }).join('');
+
+        if (catTouched) {
+          catHint.textContent = '已手动选择 · 可改';
+        } else if (dishNameInput.value.trim()) {
+          catHint.textContent = '按名称归为「' + categoryLabel(pickedCategory) + '」';
+        } else {
+          catHint.textContent = '按名称自动归类';
+        }
+      }
+
+      function startEdit(dishId) {
+        const dish = draft.find((item) => item.id === dishId);
+        if (!dish) return;
+
+        editingId = dish.id;
+        dishNameInput.value = dish.name;
+        dishPriceInput.value = dish.price === null ? '' : String(dish.price);
+        pickedCategory = dish.category || 'other';
+        catTouched = true;
+
+        submitDishIcon.textContent = '✓';
+        submitDishLabel.textContent = '保存修改';
+        cancelEditBtn.style.display = '';
+
+        hideTip();
+        renderCatPicker();
+        renderDraft();
+
+        if (typeof dishForm.scrollIntoView === 'function') {
+          dishForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        dishNameInput.focus({ preventScroll: true });
+      }
+
+      function openSetup(mode, options) {
+        const shouldFocus = !options || options.focus !== false;
+
+        setupMode = mode;
+        draft = dishes.map((dish) => ({ ...dish }));
+
+        const isFirst = mode === 'first';
+        setupKicker.textContent = isFirst ? '第一步 · 准备菜单' : '菜单设置';
+        setupTitle.textContent = isFirst ? '先把你常吃的几样录进来' : '管理我的菜单';
+        setupDesc.textContent = isFirst
+          ? '勾选下面常吃的菜，或者手动添加；饭搭子只在你给的这几样里挑。'
+          : '每行可以点开改名字、价格和类别；删除的菜品会同时清除它的抽到记录。';
+        startBtnLabel.textContent = isFirst ? '开始使用' : '保存并返回';
+
+        setupBackBtn.classList.toggle('hidden', isFirst);
+        setupBackBtn.classList.toggle('flex', !isFirst);
+
+        resetForm();
+        renderDraft();
+        showScreen('setup');
+
+        if (shouldFocus) {
+          window.setTimeout(() => {
+            dishNameInput.focus({ preventScroll: true });
+          }, 60);
+        }
+      }
+
+      function renderDraft() {
+        dishList.innerHTML = draft.map((dish) => {
+          const priceText = dish.price === null ? '价格未填' : '¥' + formatPrice(dish.price);
+          const isEditing = dish.id === editingId;
+          return '' +
+            '<li data-edit="' + dish.id + '" class="dish-row-in flex cursor-pointer items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 shadow-sm transition ' +
+              (isEditing ? 'border-blue-400 ring-2 ring-blue-500/15' : 'border-slate-200/80 hover:border-blue-200') + '">' +
+              '<div class="min-w-0 flex-1">' +
+                '<p class="truncate text-[14px] font-bold text-slate-900">' + escapeHtml(dish.name) + '</p>' +
+                '<p class="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">' +
+                  '<span class="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-600">' +
+                    escapeHtml(categoryLabel(dish.category)) +
+                  '</span>' +
+                  '<span class="truncate">' + escapeHtml(priceText) + '</span>' +
+                '</p>' +
+              '</div>' +
+              '<button type="button" data-remove="' + dish.id + '" aria-label="删除 ' + escapeHtml(dish.name) + '" ' +
+                'class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[13px] font-bold text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/40">' +
+                '<span aria-hidden="true">✕</span>' +
+              '</button>' +
+            '</li>';
+        }).join('');
+
+        dishCountEl.textContent = String(draft.length);
+        dishEmpty.classList.toggle('hidden', draft.length > 0);
+        startBtn.disabled = draft.length === 0;
+
+        const showClear = draft.length > 0;
+        clearWrap.classList.toggle('hidden', !showClear);
+        clearWrap.classList.toggle('flex', showClear);
+
+        renderPresets();
+      }
+
+      /* ============================================================
+       * 预设菜谱：勾选面板
+       * 勾选状态直接以 draft 里的菜名为准，手动加的菜也会同步打勾
+       * ============================================================ */
+      function renderPresets() {
+        const selectedNames = new Set(draft.map((dish) => dish.name));
+        let selectedTotal = 0;
+        let allOpen = true;
+
+        presetGroups.innerHTML = PRESETS.map((group) => {
+          const open = Boolean(presetOpen[group.id]);
+          if (!open) allOpen = false;
+
+          const selectedCount = group.items.filter((item) => selectedNames.has(item.name)).length;
+          selectedTotal += selectedCount;
+
+          const body = group.items.length === 0
+            ? '<p class="text-[10px] leading-5 text-slate-400">这一类还没列具体食材，可以在上面的表单里手动加几样，比如肥牛、丸子、豆皮、宽粉。</p>'
+            : '<div class="flex flex-wrap gap-1.5">' + group.items.map((item) => {
+                const on = selectedNames.has(item.name);
+                return '<button type="button" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" ' +
+                  'data-preset-name="' + escapeHtml(item.name) + '" data-preset-cat="' + item.category + '" ' +
+                  'data-preset-kind="' + (item.kind || '') + '" ' +
+                  'class="quick-tag inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 ' +
+                  (on ? 'is-active border-blue-300' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:text-blue-600') + '">' +
+                  '<span class="w-3 text-center text-[10px] leading-none" aria-hidden="true">' + (on ? '✓' : '＋') + '</span>' +
+                  '<span>' + escapeHtml(item.name) + '</span>' +
+                  '</button>';
+              }).join('') + '</div>';
+
+          return '<div class="rounded-2xl border ' + (open ? 'border-slate-200' : 'border-slate-100') + ' bg-slate-50/70">' +
+            '<button type="button" data-group-toggle="' + group.id + '" aria-expanded="' + (open ? 'true' : 'false') + '" ' +
+              'class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30">' +
+              '<span class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-slate-700">' +
+                '<span aria-hidden="true">' + group.emoji + '</span>' +
+                '<span class="truncate">' + escapeHtml(group.title) + '</span>' +
+              '</span>' +
+              '<span class="flex shrink-0 items-center gap-1.5">' +
+                (selectedCount > 0
+                  ? '<span class="rounded-full bg-blue-100 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">' + selectedCount + '</span>'
+                  : '') +
+                '<span class="text-[9px] font-semibold text-slate-400">' + group.items.length + '</span>' +
+                '<svg class="h-3 w-3 shrink-0 text-slate-400 transition-transform ' + (open ? 'rotate-180' : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">' +
+                  '<path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>' +
+                '</svg>' +
+              '</span>' +
+            '</button>' +
+            (open ? '<div class="px-3 pb-3">' + body + '</div>' : '') +
+          '</div>';
+        }).join('');
+
+        presetSelectedCount.textContent = '已选 ' + selectedTotal;
+        presetToggleAllBtn.textContent = allOpen ? '收起全部' : '展开全部';
+        presetResetBtn.classList.toggle('hidden', selectedTotal === 0);
+      }
+
+      function togglePreset(name, category, kind) {
+        const index = draft.findIndex((dish) => dish.name === name);
+
+        if (index !== -1) {
+          const removed = draft[index];
+          draft.splice(index, 1);
+          if (editingId === removed.id) resetForm();
+        } else {
+          if (draft.length >= MAX_DISHES) {
+            showTip('最多 ' + MAX_DISHES + ' 道，先去掉几道再加');
+            return;
+          }
+          draft.push({
+            id: makeId(),
+            name: name,
+            price: null,
+            category: CATEGORY_MAP[category] ? category : guessCategory(name),
+            kind: KINDS.indexOf(kind) !== -1 ? kind : null
+          });
+        }
+
+        renderDraft();
+      }
+
+      function shuffleList(list) {
+        const result = list.slice();
+        for (let i = result.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = result[i];
+          result[i] = result[j];
+          result[j] = tmp;
+        }
+        return result;
+      }
+
+      // 随机勾选：主食 / 荤 / 素 / 汤 各来一道，替换之前的勾选（手动加的菜保留）
+      function randomFillPresets() {
+        const manual = draft.filter((dish) => !PRESET_NAMES.has(dish.name));
+        const capacity = MAX_DISHES - manual.length;
+        if (capacity <= 0) {
+          showTip('菜单已经满了，先去掉几道再随机');
+          return;
+        }
+
+        const all = [];
+        PRESETS.forEach((group) => group.items.forEach((item) => all.push(item)));
+
+        const target = Math.min(capacity, 4);
+        const shuffled = shuffleList(all);
+        const chosen = [];
+
+        const pushUnique = (item) => {
+          if (!item || chosen.length >= target) return;
+          if (chosen.some((picked) => picked.name === item.name)) return;
+          chosen.push(item);
+        };
+
+        ['staple', 'meat', 'veg', 'soup'].forEach((kind) => {
+          pushUnique(shuffled.find((item) => item.kind === kind));
+        });
+        shuffled.forEach(pushUnique);
+
+        draft = manual.concat(chosen.map((item) => ({
+          id: makeId(),
+          name: item.name,
+          price: null,
+          category: item.category,
+          kind: item.kind
+        })));
+
+        if (editingId && !draft.some((dish) => dish.id === editingId)) resetForm();
+
+        // 抽到哪一类就展开哪一类，方便看到结果
+        PRESETS.forEach((group) => {
+          if (group.items.some((item) => chosen.some((picked) => picked.name === item.name))) {
+            presetOpen[group.id] = true;
+          }
+        });
+
+        renderDraft();
+      }
+
+      /* ============================================================
+       * 随机生成菜名：做法 + 主料（+ 主食形态）拼一个新菜
+       * ============================================================ */
+      function randomOf(list) {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function makeIdea() {
+        const used = new Set(draft.map((dish) => dish.name));
+        PRESET_NAMES.forEach((name) => used.add(name));
+
+        for (let attempt = 0; attempt < 80; attempt += 1) {
+          const roll = Math.random();
+          let name = '';
+          let category = 'wok';
+          let kind = 'veg';
+
+          if (roll < 0.4) {
+            name = randomOf(IDEA_METHODS) + randomOf(IDEA_MEAT_MAIN) + randomOf(IDEA_BOWL);
+            category = 'rice';
+            kind = 'staple';
+          } else if (roll < 0.58) {
+            name = randomOf(IDEA_METHODS) + randomOf(IDEA_MEAT_MAIN) + randomOf(IDEA_NOODLE);
+            category = 'noodle';
+            kind = 'staple';
+          } else if (roll < 0.82) {
+            name = randomOf(IDEA_METHODS) + randomOf(IDEA_VEG_MAIN);
+            category = 'wok';
+            kind = 'veg';
+          } else {
+            name = randomOf(IDEA_SOUP_A) + randomOf(IDEA_SOUP_B) + '汤';
+            category = 'soup';
+            kind = 'soup';
+          }
+
+          name = name.slice(0, NAME_LIMIT);
+          if (name && !used.has(name)) {
+            return { name: name, category: category, kind: kind };
+          }
+        }
+
+        return null;
+      }
+
+      function renderIdea() {
+        if (!ideaDish) {
+          ideaName.textContent = '——';
+          ideaMeta.textContent = '点「换一个」让饭搭子编一道';
+          ideaAddBtn.disabled = true;
+          return;
+        }
+        ideaName.textContent = ideaDish.name;
+        ideaMeta.textContent = categoryLabel(ideaDish.category) + ' · 做法 + 主料随机组合';
+        ideaAddBtn.disabled = false;
+      }
+
+      function rollIdea() {
+        ideaDish = makeIdea();
+        renderIdea();
+
+        ideaCard.classList.remove('card-swap');
+        void ideaCard.offsetWidth;
+        ideaCard.classList.add('card-swap');
+      }
+
+      dishForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+
+        const name = dishNameInput.value.trim().replace(/\s+/g, ' ');
+        if (!name) {
+          showTip('请先填写菜品名称');
+          dishNameInput.focus({ preventScroll: true });
+          return;
+        }
+        if (name.length > NAME_LIMIT) {
+          showTip('名称请控制在 ' + NAME_LIMIT + ' 个字以内');
+          return;
+        }
+        if (draft.some((dish) => dish.name === name && dish.id !== editingId)) {
+          showTip('这道菜已经在菜单里了');
+          return;
+        }
+        if (!editingId && draft.length >= MAX_DISHES) {
+          showTip('最多 ' + MAX_DISHES + ' 道，先删掉一道再加');
+          return;
+        }
+
+        let price = null;
+        const priceRaw = dishPriceInput.value.trim();
+        if (priceRaw !== '') {
+          const priceNumber = Number(priceRaw);
+          if (!Number.isFinite(priceNumber) || priceNumber < 0 || priceNumber > 999) {
+            showTip('价格请填 0—999 之间的数字，或留空');
+            return;
+          }
+          price = Math.round(priceNumber * 10) / 10;
+        }
+
+        const editingDish = editingId ? draft.find((dish) => dish.id === editingId) : null;
+        const payload = {
+          name: name,
+          price: price,
+          // 未手动指定时，按最终名称重新归类（粘贴/自动填充不会丢失类别）
+          category: catTouched ? pickedCategory : guessCategory(name),
+          // 名字没改就沿用原来的荤素标记，改名后重新推断
+          kind: editingDish && editingDish.name === name ? editingDish.kind : null
+        };
+
+        if (editingId) {
+          const index = draft.findIndex((dish) => dish.id === editingId);
+          if (index !== -1) {
+            draft[index] = Object.assign({}, draft[index], payload);
+          }
+        } else {
+          draft.push(Object.assign({ id: makeId() }, payload));
+        }
+
+        resetForm();
+        renderDraft();
+        dishNameInput.focus({ preventScroll: true });
+      });
+
+      dishNameInput.addEventListener('input', () => {
+        if (catTouched) return;
+        pickedCategory = guessCategory(dishNameInput.value);
+        renderCatPicker();
+      });
+
+      catPicker.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-cat]');
+        if (!button) return;
+        pickedCategory = button.getAttribute('data-cat');
+        catTouched = true;
+        renderCatPicker();
+      });
+
+      cancelEditBtn.addEventListener('click', () => {
+        resetForm();
+        renderDraft();
+      });
+
+      dishList.addEventListener('click', (event) => {
+        const removeBtn = event.target.closest('[data-remove]');
+        if (removeBtn) {
+          const id = removeBtn.getAttribute('data-remove');
+          draft = draft.filter((dish) => dish.id !== id);
+          if (editingId === id) resetForm();
+          renderDraft();
+          return;
+        }
+
+        const row = event.target.closest('[data-edit]');
+        if (row) startEdit(row.getAttribute('data-edit'));
+      });
+
+      clearBtn.addEventListener('click', () => {
+        if (draft.length === 0) return;
+        draft = [];
+        resetForm();
+        renderDraft();
+      });
+
+      /* 勾选面板交互 */
+      presetGroups.addEventListener('click', (event) => {
+        const groupToggle = event.target.closest('[data-group-toggle]');
+        if (groupToggle) {
+          const id = groupToggle.getAttribute('data-group-toggle');
+          presetOpen[id] = !presetOpen[id];
+          renderPresets();
+          return;
+        }
+
+        const chip = event.target.closest('[data-preset-name]');
+        if (chip) {
+          togglePreset(
+            chip.getAttribute('data-preset-name'),
+            chip.getAttribute('data-preset-cat'),
+            chip.getAttribute('data-preset-kind')
+          );
+        }
+      });
+
+      presetToggleAllBtn.addEventListener('click', () => {
+        const anyClosed = PRESETS.some((group) => !presetOpen[group.id]);
+        PRESETS.forEach((group) => {
+          presetOpen[group.id] = anyClosed;
+        });
+        renderPresets();
+      });
+
+      presetResetBtn.addEventListener('click', () => {
+        draft = draft.filter((dish) => !PRESET_NAMES.has(dish.name));
+        if (editingId && !draft.some((dish) => dish.id === editingId)) resetForm();
+        renderDraft();
+      });
+
+      presetRandomBtn.addEventListener('click', () => {
+        randomFillPresets();
+      });
+
+      /* 随机生成菜名交互 */
+      ideaRerollBtn.addEventListener('click', () => {
+        rollIdea();
+      });
+
+      ideaAddBtn.addEventListener('click', () => {
+        if (!ideaDish) return;
+        if (draft.some((dish) => dish.name === ideaDish.name)) {
+          showTip('「' + ideaDish.name + '」已经在菜单里了，换一个吧');
+          return;
+        }
+        if (draft.length >= MAX_DISHES) {
+          showTip('最多 ' + MAX_DISHES + ' 道，先去掉几道再加');
+          return;
+        }
+        draft.push({
+          id: makeId(),
+          name: ideaDish.name,
+          price: null,
+          category: ideaDish.category,
+          kind: ideaDish.kind
+        });
+        renderDraft();
+        rollIdea();
+      });
+
+      setupBackBtn.addEventListener('click', () => {
+        draft = dishes.map((dish) => ({ ...dish }));
+        resetForm();
+        setupMode = 'edit';
+        renderDraft();
+        showScreen('home');
+        pickBtn.focus({ preventScroll: true });
+      });
+
+      startBtn.addEventListener('click', () => {
+        if (draft.length === 0) {
+          showTip('至少添加 1 道菜');
+          return;
+        }
+
+        dishes = draft.map((dish) => ({ ...dish }));
+        writeStore(KEY_DISHES, dishes);
+        pruneStats();
+
+        if (currentDish && !dishes.some((dish) => dish.id === currentDish.id)) {
+          currentDish = null;
+        }
+
+        renderFilters();
+        refreshHomeMeta();
+        showScreen('home');
+        pickBtn.focus({ preventScroll: true });
+      });
+
+      /* ============================================================
+       * 首页
+       * ============================================================ */
+      function refreshHomeMeta() {
+        menuCountEl.textContent = String(dishes.length);
+        const picks = totalPicks();
+        const today = todayPicks();
+        const tail = (today > 0 ? '（今日 ' + today + ' 次）' : '') + ' · ' + cloudFootNote;
+        homeFoot.textContent = '菜单 ' + dishes.length + ' 道 · 累计抽到 ' + picks + ' 次' + tail;
+
+        // 随机搭配只看常规菜，没有荤/素时提前说清楚
+        const status = dishes.length === 0
+          ? { meat: 0, veg: 0, ready: false }
+          : comboStatus();
+
+        if (dishes.length === 0) {
+          comboTip.textContent = '先去菜单勾几道常吃的';
+          comboTip.classList.remove('text-amber-600');
+        } else if (!status.ready) {
+          comboTip.textContent = '当前菜单里没有常规菜（荤 / 素），先在菜单里加几道';
+          comboTip.classList.add('text-amber-600');
+        } else if (status.meat === 0 || status.veg === 0) {
+          comboTip.textContent = '缺' + (status.meat === 0 ? '荤菜' : '素菜') + '，只能先配' + (status.meat === 0 ? '素菜 / 汤' : '荤菜 / 汤');
+          comboTip.classList.add('text-amber-600');
+        } else {
+          comboTip.textContent = '1 荤 + 1 素 + 1 汤 · 主食不在搭配里';
+          comboTip.classList.remove('text-amber-600');
+        }
+
+        refreshHistoryBadge();
+      }
+
+      /* 候选池：未选类别时取全部；选中后只在选中的类别里挑 */
+      function filteredDishes() {
+        if (activeCats.size === 0) return dishes.slice();
+        const list = dishes.filter((dish) => activeCats.has(dish.category));
+        return list.length > 0 ? list : dishes.slice();
+      }
+
+      function renderFilters() {
+        const counts = new Map();
+        dishes.forEach((dish) => {
+          counts.set(dish.category, (counts.get(dish.category) || 0) + 1);
+        });
+
+        const available = CATEGORIES.filter((category) => counts.has(category.id));
+
+        // 菜单改动后，丢弃已经不存在的类别
+        Array.from(activeCats).forEach((id) => {
+          if (!counts.has(id)) activeCats.delete(id);
+        });
+
+        filterList.innerHTML = available.map((category) => {
+          const on = activeCats.has(category.id);
+          return '<button type="button" data-filter="' + category.id + '" aria-pressed="' + on + '" ' +
+            'class="quick-tag inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-[12px] font-semibold text-slate-600 shadow-sm hover:border-blue-200 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30' +
+            (on ? ' is-active' : '') + '">' +
+            '<span>' + escapeHtml(category.label) + '</span>' +
+            '<span class="tag-count rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">' +
+              counts.get(category.id) +
+            '</span>' +
+            '</button>';
+        }).join('');
+
+        const hasFilter = activeCats.size > 0;
+        clearFilterBtn.classList.toggle('hidden', !hasFilter);
+
+        const pool = filteredDishes();
+        filterHint.textContent = hasFilter
+          ? '已选 ' + activeCats.size + ' 类 · 共 ' + pool.length + ' 道待选'
+          : '不选就是全部 ' + dishes.length + ' 道，可多选';
+      }
+
+      filterList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-filter]');
+        if (!button) return;
+        const id = button.getAttribute('data-filter');
+        if (activeCats.has(id)) {
+          activeCats.delete(id);
+        } else {
+          activeCats.add(id);
+        }
+        renderFilters();
+      });
+
+      clearFilterBtn.addEventListener('click', () => {
+        activeCats.clear();
+        renderFilters();
+      });
+
+      pickBtn.addEventListener('click', () => {
+        pickAndShow({ isReroll: false });
+      });
+
+      menuBtn.addEventListener('click', () => {
+        openSetup('edit');
+      });
+
+      /* ============================================================
+       * 推荐
+       * ============================================================ */
+      function pickRandomDish(pool, excludeId) {
+        let list = pool.slice();
+        if (excludeId && list.length > 1) {
+          list = list.filter((dish) => dish.id !== excludeId);
+        }
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function pickAndShow(options) {
+        const isReroll = Boolean(options && options.isReroll);
+
+        if (dishes.length === 0) {
+          openSetup('first');
+          return;
+        }
+
+        const pool = filteredDishes();
+        currentDish = pickRandomDish(pool, isReroll && currentDish ? currentDish.id : null);
+        bumpStat(currentDish.id);
+        renderDish(currentDish);
+
+        if (isReroll) {
+          resultHint.textContent = '又换了一份，这次合胃口吗？';
+        } else if (activeCats.size === 1) {
+          resultHint.textContent = '从「' + categoryLabel(Array.from(activeCats)[0]) + '」里，随机挑了一份。';
+        } else if (activeCats.size > 1) {
+          resultHint.textContent = '从已选的 ' + activeCats.size + ' 类里，随机挑了一份。';
+        } else {
+          resultHint.textContent = '从你的菜单里，随机挑了一份。';
+        }
+
+        rerollBtn.style.display = pool.length < 2 ? 'none' : '';
+        showScreen('result');
+      }
+
+      /* ============================================================
+       * 菜品插图：按菜名生成一张盘子插画（纯 SVG，离线可用，图案稳定）
+       * ============================================================ */
+      function renderDish(dish) {
+        const hue = hueOf(dish.name);
+        dishCover.style.background =
+          'linear-gradient(135deg, hsl(' + hue + ' 92% 92%), hsl(' + ((hue + 42) % 360) + ' 88% 84%))';
+        dishPlate.style.background = 'hsl(' + hue + ' 90% 97%)';
+        dishMonogram.style.color = 'hsl(' + hue + ' 55% 38%)';
+        dishMonogram.textContent = Array.from(dish.name.trim())[0] || '饭';
+
+        dishNameEl.textContent = dish.name;
+        if (dish.price === null) {
+          priceSymbol.classList.add('hidden');
+          dishPriceEl.textContent = '—';
+        } else {
+          priceSymbol.classList.remove('hidden');
+          dishPriceEl.textContent = formatPrice(dish.price);
+        }
+        dishCategory.textContent = categoryLabel(dish.category);
+
+        renderDishStats();
+        paintMacros({
+          pie: nutritionPie,
+          kcal: nutritionKcal,
+          legend: nutritionLegend,
+          macros: estimateMacros(dish)
+        });
+
+        dishCard.classList.remove('card-swap');
+        void dishCard.offsetWidth;
+        dishCard.classList.add('card-swap');
+      }
+
+      function renderDishStats() {
+        if (!currentDish) return;
+        const stat = statOf(currentDish.id);
+        dishPicks.textContent = String(stat.total);
+        todayTip.textContent = stat.today > 0
+          ? '今日抽到 ' + stat.today + ' 次'
+          : '今天还没抽到过它';
+      }
+
+      rerollBtn.addEventListener('click', () => {
+        pickAndShow({ isReroll: true });
+      });
+
+      backBtn.addEventListener('click', () => {
+        showScreen('home');
+        refreshHomeMeta();
+      });
+
+      /* ============================================================
+       * 随机搭配一餐：只在常规菜里配 —— 1 荤 + 1 素 +（1 汤）
+       * 拌饭/煲仔饭/面这类主食本身就是一整份，不参与搭配，
+       * 否则会出现“一餐三个主食”的情况。
+       * ============================================================ */
+      function comboBuckets(pool) {
+        const buckets = { meat: [], veg: [], soup: [] };
+        pool.forEach((dish) => {
+          const kind = kindOf(dish);
+          if (buckets[kind]) buckets[kind].push(dish);
+        });
+        return buckets;
+      }
+
+      function buildCombo() {
+        let pool = filteredDishes();
+        let buckets = comboBuckets(pool);
+
+        // 筛选把常规菜排除掉了，就退回全量菜单，免得搭配按钮点不动
+        if (buckets.meat.length === 0 && buckets.veg.length === 0) {
+          pool = dishes.slice();
+          buckets = comboBuckets(pool);
+        }
+
+        // 菜单里真没有常规菜，配不了荤素
+        if (buckets.meat.length === 0 && buckets.veg.length === 0) return [];
+
+        const chosen = [];
+        const usedIds = new Set();
+
+        const take = (kind) => {
+          const list = buckets[kind].filter((dish) => !usedIds.has(dish.id));
+          if (list.length === 0) return;
+          const dish = list[Math.floor(Math.random() * list.length)];
+          usedIds.add(dish.id);
+          chosen.push(dish);
+        };
+
+        take('meat');
+        take('veg');
+        take('soup');
+
+        // 只有荤或只有素时，用同类再补一道，保证至少两菜
+        if (chosen.length < 2) {
+          const rest = shuffleList(pool.filter((dish) => {
+            const kind = kindOf(dish);
+            if (kind !== 'meat' && kind !== 'veg') return false;
+            return !usedIds.has(dish.id);
+          }));
+          rest.forEach((dish) => {
+            if (chosen.length >= 2) return;
+            usedIds.add(dish.id);
+            chosen.push(dish);
+          });
+        }
+
+        return chosen;
+      }
+
+      // 菜单里能不能凑出荤素搭配（只看常规菜，主食不算）
+      function comboStatus() {
+        let meat = 0;
+        let veg = 0;
+        dishes.forEach((dish) => {
+          const kind = kindOf(dish);
+          if (kind === 'meat') meat += 1;
+          else if (kind === 'veg') veg += 1;
+        });
+        return { meat: meat, veg: veg, ready: meat > 0 || veg > 0 };
+      }
+
+      function comboKey(list) {
+        return list.map((dish) => dish.id).sort().join('|');
+      }
+
+      function renderCombo(combo) {
+        comboList.innerHTML = combo.map((dish, index) => {
+          const kind = kindOf(dish);
+          return '<li class="dish-row-in flex items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">' +
+            '<span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-[10px] font-bold text-slate-500 shadow-sm">' + (index + 1) + '</span>' +
+            '<span class="min-w-0 flex-1">' +
+              '<span class="block truncate text-[13.5px] font-bold text-slate-900">' + escapeHtml(dish.name) + '</span>' +
+              '<span class="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">' +
+                '<span class="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-600">' +
+                  escapeHtml(KIND_LABEL[kind] || '其他') +
+                '</span>' +
+                '<span class="truncate">' + escapeHtml(categoryLabel(dish.category)) + '</span>' +
+              '</span>' +
+            '</span>' +
+            '<span class="shrink-0 text-right text-[13px] font-black text-blue-600">' +
+              (dish.price === null
+                ? '<span class="text-[10px] font-bold text-slate-300">未标价</span>'
+                : '¥' + formatPrice(dish.price)) +
+            '</span>' +
+          '</li>';
+        }).join('');
+
+        const priced = combo.filter((dish) => dish.price !== null);
+        if (priced.length === 0) {
+          comboTotal.textContent = '—';
+          comboTotalNote.textContent = '这几道都还没填价格';
+        } else {
+          const sum = priced.reduce((total, dish) => total + dish.price, 0);
+          comboTotal.textContent = '¥' + formatPrice(Math.round(sum * 10) / 10);
+          comboTotalNote.textContent = priced.length === combo.length
+            ? '共 ' + combo.length + ' 道'
+            : '共 ' + combo.length + ' 道 · ' + (combo.length - priced.length) + ' 道未标价';
+        }
+
+        const kinds = combo.map(kindOf);
+        const hasMeat = kinds.indexOf('meat') !== -1;
+        const hasVeg = kinds.indexOf('veg') !== -1;
+        const hasSoup = kinds.indexOf('soup') !== -1;
+        const tags = [];
+        if (hasMeat) tags.push('荤');
+        if (hasVeg) tags.push('素');
+        if (hasSoup) tags.push('汤');
+
+        if (!hasMeat) {
+          comboHint.textContent = '菜单里还没有荤菜，这次只配了' + tags.join(' + ') + '，去菜单补几道荤菜吧。';
+        } else if (!hasVeg) {
+          comboHint.textContent = '菜单里还没有素菜，这次只配了' + tags.join(' + ') + '，去菜单补几道素菜吧。';
+        } else {
+          comboHint.textContent = '这一餐：1 荤 + 1 素' + (hasSoup ? ' + 1 汤' : '') + '，主食单点，不满意就换一餐。';
+        }
+
+        paintMacros({
+          pie: comboPie,
+          kcal: comboKcal,
+          legend: comboLegend,
+          macros: sumMacros(combo)
+        });
+
+        comboCard.classList.remove('card-swap');
+        void comboCard.offsetWidth;
+        comboCard.classList.add('card-swap');
+      }
+
+      function rollCombo() {
+        if (dishes.length === 0) {
+          openSetup('first');
+          return;
+        }
+
+        let combo = buildCombo();
+        if (combo.length === 0) {
+          openSetup('edit');
+          showTip('随机搭配只用常规菜（荤 / 素 / 汤），先勾几道荤菜、素菜再回来');
+          return;
+        }
+
+        let attempts = 0;
+        while (currentCombo.length > 0 && comboKey(combo) === comboKey(currentCombo) && attempts < 8) {
+          combo = buildCombo();
+          attempts += 1;
+        }
+
+        currentCombo = combo;
+        combo.forEach((dish) => {
+          bumpStat(dish.id);
+        });
+        renderCombo(combo);
+        showScreen('combo');
+      }
+
+      comboBtn.addEventListener('click', () => {
+        rollCombo();
+      });
+
+      comboRerollBtn.addEventListener('click', () => {
+        rollCombo();
+      });
+
+      comboBackBtn.addEventListener('click', () => {
+        showScreen('home');
+        refreshHomeMeta();
+      });
+
+      /* ============================================================
+       * 确认选择：写入一条吃饭记录
+       * ============================================================ */
+      acceptBtn.addEventListener('click', () => {
+        if (!currentDish) return;
+
+        const record = makeRecord(currentDish, 'single');
+        saveRecord(record);
+        showToast('已记录 ' + record.time + ' · ' + mealSlot(record.hour));
+        currentDish = null;
+        showScreen('home');
+        refreshHomeMeta();
+      });
+
+      comboAcceptBtn.addEventListener('click', () => {
+        if (currentCombo.length === 0) return;
+
+        const record = makeRecord(currentCombo, 'combo');
+        saveRecord(record);
+        showToast('已记录 ' + record.time + ' · ' + mealSlot(record.hour) + '（套餐）');
+        currentCombo = [];
+        showScreen('home');
+        refreshHomeMeta();
+      });
+
+      /* ============================================================
+       * 历史记录 / 膳食统计
+       * ============================================================ */
+      let toastTimer = null;
+
+      function showToast(message) {
+        toastBody.textContent = message;
+        toastBody.classList.remove('opacity-0');
+        toastBody.classList.remove('translate-y-2');
+
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          toastBody.classList.add('opacity-0');
+          toastBody.classList.add('translate-y-2');
+        }, 2200);
+      }
+
+      function refreshHistoryBadge() {
+        const today = todayKey();
+        let count = 0;
+        history.forEach((record) => {
+          if (record.day === today) count += 1;
+        });
+        historyCount.textContent = String(count);
+        historyCount.classList.toggle('bg-blue-100', count > 0);
+        historyCount.classList.toggle('text-blue-600', count > 0);
+      }
+
+      function renderViewPicker() {
+        const options = [
+          { id: 'day', label: '日' },
+          { id: 'week', label: '周' },
+          { id: 'month', label: '月' },
+          { id: 'year', label: '年' }
+        ];
+
+        viewPicker.innerHTML = options.map((option) => {
+          const on = option.id === historyView;
+          return '<button type="button" data-view="' + option.id + '" aria-pressed="' + on + '" ' +
+            'class="flex-1 rounded-xl py-1.5 text-[11px] font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 ' +
+            (on ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700') + '">' +
+            option.label +
+            '</button>';
+        }).join('');
+      }
+
+      function currentRange() {
+        return rangeFor(historyView, anchorDate);
+      }
+
+      function periodLabelText() {
+        const range = currentRange();
+
+        if (historyView === 'day') {
+          const date = parseDay(anchorDate);
+          return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+        }
+        if (historyView === 'week') {
+          const start = parseDay(range.start);
+          const end = parseDay(range.end);
+          return (start.getMonth() + 1) + '月' + start.getDate() + '日 至 ' +
+            (end.getMonth() + 1) + '月' + end.getDate() + '日';
+        }
+        if (historyView === 'month') {
+          const date = parseDay(anchorDate);
+          const text = (date.getMonth() + 1) + '月';
+          return date.getFullYear() === new Date().getFullYear() ? text : date.getFullYear() + ' 年 ' + text;
+        }
+        return parseDay(anchorDate).getFullYear() + ' 年';
+      }
+
+      function periodSubText() {
+        const today = todayKey();
+
+        if (historyView === 'day') {
+          if (anchorDate === today) return '今天';
+          if (anchorDate === shiftDay(today, -1)) return '昨天';
+          if (anchorDate === shiftDay(today, -2)) return '前天';
+          const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+          return weekdays[parseDay(anchorDate).getDay()];
+        }
+
+        const range = currentRange();
+        const current = rangeFor(historyView, today);
+        if (range.start === current.start) {
+          return historyView === 'week' ? '本周' : (historyView === 'month' ? '本月' : '今年');
+        }
+
+        const previousAnchor = historyView === 'week'
+          ? shiftDay(today, -7)
+          : (historyView === 'month' ? shiftMonth(today, -1) : shiftYear(today, -1));
+        const previous = rangeFor(historyView, previousAnchor);
+        if (range.start === previous.start) {
+          return historyView === 'week' ? '上周' : (historyView === 'month' ? '上月' : '去年');
+        }
+        return '';
+      }
+
+      function stepPeriod(offset) {
+        if (historyView === 'week') {
+          anchorDate = shiftDay(anchorDate, offset * 7);
+        } else if (historyView === 'month') {
+          anchorDate = shiftMonth(anchorDate, offset);
+        } else if (historyView === 'year') {
+          anchorDate = shiftYear(anchorDate, offset);
+        } else {
+          anchorDate = shiftDay(anchorDate, offset);
+        }
+      }
+
+      function renderHistoryStats(records) {
+        const macros = { protein: 0, fat: 0, carbs: 0 };
+        const days = new Set();
+
+        records.forEach((record) => {
+          const one = macrosOfRecord(record);
+          macros.protein += one.protein;
+          macros.fat += one.fat;
+          macros.carbs += one.carbs;
+          days.add(record.day);
+        });
+
+        macros.protein = Math.round(macros.protein);
+        macros.fat = Math.round(macros.fat);
+        macros.carbs = Math.round(macros.carbs);
+
+        const summary = summarizeMacros(macros);
+
+        paintMacros({
+          pie: statsPie,
+          kcal: statsKcal,
+          legend: statsLegend,
+          macros: macros
+        });
+
+        statsMeals.textContent = String(records.length);
+        statsDays.textContent = String(days.size);
+        statsAvg.textContent = days.size === 0 ? '0' : String(Math.round(summary.kcal / days.size));
+        statsRange.textContent = records.length === 0
+          ? '这段时间没有记录'
+          : '有记录 ' + days.size + ' 天';
+      }
+
+      function renderTimeline(records) {
+        const sorted = records.slice().sort((a, b) => a.at - b.at);
+
+        if (sorted.length === 0) {
+          timelineList.className = 'mt-3 space-y-3';
+          timelineList.innerHTML = '<li>' +
+            '<p class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-3 py-5 text-center text-[11px] leading-5 text-slate-400">' +
+              '这一天还没有记录<br>抽到喜欢的菜，点「就这个」就会记在这里' +
+            '</p></li>';
+          return;
+        }
+
+        timelineList.className = 'mt-3 space-y-3 border-l border-slate-200 pl-4';
+        timelineList.innerHTML = sorted.map((record) => {
+          const kcal = recordKcal(record);
+          const slot = mealSlot(record.hour);
+          const names = record.items.map((item) => escapeHtml(item.name)).join(' · ');
+
+          return '<li class="relative">' +
+            '<span class="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-blue-500 ring-2 ring-blue-100"></span>' +
+            '<div class="flex items-baseline justify-between gap-2">' +
+              '<span class="text-[12px] font-extrabold text-slate-900">' + record.time + '</span>' +
+              '<span class="flex items-center gap-1.5">' +
+                (record.source === 'combo'
+                  ? '<span class="rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-600">套餐</span>'
+                  : '') +
+                '<span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">' + slot + '</span>' +
+                '<span class="text-[10px] font-bold text-slate-400">' + formatKcal(kcal) + ' 千卡</span>' +
+              '</span>' +
+            '</div>' +
+            '<p class="mt-1 text-[12px] font-semibold leading-5 text-slate-600">' + names + '</p>' +
+          '</li>';
+        }).join('');
+      }
+
+      function dayLabelShort(day) {
+        const date = parseDay(day);
+        return (date.getMonth() + 1) + '/' + date.getDate();
+      }
+
+      // 周 / 月 / 年：按天或按月列出摄入量，点一行跳到更细的视图
+      function renderBars(range, records) {
+        const totals = new Map();
+        records.forEach((record) => {
+          const one = totals.get(record.day) || { kcal: 0, meals: 0 };
+          one.kcal += recordKcal(record);
+          one.meals += 1;
+          totals.set(record.day, one);
+        });
+
+        const rows = [];
+
+        if (historyView === 'week') {
+          for (let index = 0; index < 7; index += 1) {
+            const day = shiftDay(range.start, index);
+            const one = totals.get(day) || { kcal: 0, meals: 0 };
+            rows.push({ key: day, jump: 'day', label: dayLabelShort(day), kcal: one.kcal });
+          }
+        } else if (historyView === 'month') {
+          Array.from(totals.keys()).sort().forEach((day) => {
+            const one = totals.get(day);
+            rows.push({ key: day, jump: 'day', label: dayLabelShort(day), kcal: one.kcal });
+          });
+        } else {
+          const year = parseDay(anchorDate).getFullYear();
+          for (let month = 0; month < 12; month += 1) {
+            let kcal = 0;
+            totals.forEach((one, day) => {
+              if (Number(String(day).slice(5, 7)) === month + 1) kcal += one.kcal;
+            });
+            rows.push({
+              key: year + '-' + pad2(month + 1) + '-01',
+              jump: 'month',
+              label: (month + 1) + ' 月',
+              kcal: kcal
+            });
+          }
+        }
+
+        if (rows.length === 0) {
+          periodBars.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-3 py-5 text-center text-[11px] leading-5 text-slate-400">这段时间还没有记录</p>';
+          return;
+        }
+
+        const maxKcal = rows.reduce((max, row) => Math.max(max, row.kcal), 0);
+
+        periodBars.innerHTML = rows.map((row) => {
+          const empty = row.kcal === 0;
+          const width = maxKcal > 0 && !empty
+            ? Math.max(6, Math.round((row.kcal / maxKcal) * 100))
+            : 0;
+
+          return '<button type="button" data-jump="' + row.key + '" data-jump-view="' + row.jump + '" ' +
+            'class="flex w-full items-center gap-2 rounded-xl px-1 py-1.5 text-left transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30">' +
+            '<span class="w-11 shrink-0 text-[10px] font-bold ' + (empty ? 'text-slate-300' : 'text-slate-500') + '">' +
+              escapeHtml(row.label) +
+            '</span>' +
+            '<span class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">' +
+              '<span class="block h-full rounded-full ' + (empty ? 'bg-slate-200' : 'bg-blue-500') + '" style="width:' + width + '%"></span>' +
+            '</span>' +
+            '<span class="w-16 shrink-0 text-right text-[10px] font-bold ' + (empty ? 'text-slate-300' : 'text-slate-700') + '">' +
+              (empty ? '—' : formatKcal(row.kcal) + ' 千卡') +
+            '</span>' +
+          '</button>';
+        }).join('');
+      }
+
+      function renderDetail(range, records) {
+        if (historyView === 'day') {
+          detailTitle.textContent = '这一天的时间轴';
+          detailMeta.textContent = records.length === 0 ? '没有记录' : '共 ' + records.length + ' 餐';
+          timelineList.classList.remove('hidden');
+          periodBars.classList.add('hidden');
+          renderTimeline(records);
+          return;
+        }
+
+        detailTitle.textContent = historyView === 'year' ? '每月摄入' : '每日摄入';
+        detailMeta.textContent = '点一行可以跳转';
+        timelineList.classList.add('hidden');
+        periodBars.classList.remove('hidden');
+        renderBars(range, records);
+      }
+
+      const PAIRING_TIPS = [
+        '一荤一素一汤最稳，主食按饭量加。',
+        '深色蔬菜（菠菜、西兰花）比浅色蔬菜更值得点。',
+        '优先蒸、煮、炖，少碰干煸、回锅、糖醋。',
+        '汤别当饭吃，配点蛋白质更顶饱。',
+        '早餐加个鸡蛋或一杯豆浆，上午更抗饿。'
+      ];
+
+      function renderHistoryTip(records) {
+        if (records.length === 0) {
+          tipText.textContent = '还没有吃饭记录。去首页抽一份，看中了点「就这个」，这里会自动记下时间和营养。';
+          return;
+        }
+
+        const macros = { protein: 0, fat: 0, carbs: 0 };
+        let vegCount = 0;
+        let itemCount = 0;
+
+        records.forEach((record) => {
+          const one = macrosOfRecord(record);
+          macros.protein += one.protein;
+          macros.fat += one.fat;
+          macros.carbs += one.carbs;
+          record.items.forEach((item) => {
+            itemCount += 1;
+            if (item.kind === 'veg') vegCount += 1;
+          });
+        });
+
+        const shares = summarizeMacros(macros).shares;
+        const tips = [];
+
+        if (shares.fat > 0.4) {
+          tips.push('脂肪占 ' + Math.round(shares.fat * 100) + '%，偏高：少点红烧、干煸、腊味，多选清蒸和白灼。');
+        }
+        if (shares.carbs > 0.6) {
+          tips.push('碳水占 ' + Math.round(shares.carbs * 100) + '%，主食吃得偏多：拌饭炒饭换半份，加一份青菜。');
+        }
+        if (shares.protein < 0.15) {
+          tips.push('蛋白质只占 ' + Math.round(shares.protein * 100) + '%：加个鸡蛋、豆腐或一份鸡胸／鱼。');
+        }
+        if (itemCount > 0 && vegCount / itemCount < 0.3) {
+          tips.push('蔬菜不到三成：每餐补一份绿叶菜，比如清炒油麦菜、蒜蓉生菜。');
+        }
+
+        if (tips.length === 0) {
+          tips.push(PAIRING_TIPS[hueOf(historyView + anchorDate) % PAIRING_TIPS.length]);
+          tips.push('这段时间搭配挺均衡，保持一荤一素一汤就好。');
+        }
+
+        tipText.textContent = tips.slice(0, 2).join(' ');
+      }
+
+      function renderHistory() {
+        const range = currentRange();
+        const records = recordsInRange(range);
+
+        renderViewPicker();
+        periodLabel.textContent = periodLabelText();
+        periodSub.textContent = periodSubText();
+        dateJumpInput.value = anchorDate;
+        dateJumpInput.max = todayKey();
+        periodNextBtn.disabled = range.end >= todayKey();
+
+        renderHistoryStats(records);
+        renderDetail(range, records);
+        renderHistoryTip(records);
+      }
+
+      function openHistory() {
+        anchorDate = todayKey();
+        renderHistory();
+        showScreen('history');
+      }
+
+      historyBtn.addEventListener('click', () => {
+        openHistory();
+      });
+
+      historyBackBtn.addEventListener('click', () => {
+        showScreen('home');
+        refreshHomeMeta();
+      });
+
+      viewPicker.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-view]');
+        if (!button) return;
+        const view = button.getAttribute('data-view');
+        if (view !== 'day' && view !== 'week' && view !== 'month' && view !== 'year') return;
+        historyView = view;
+        renderHistory();
+      });
+
+      periodPrevBtn.addEventListener('click', () => {
+        stepPeriod(-1);
+        renderHistory();
+      });
+
+      periodNextBtn.addEventListener('click', () => {
+        if (periodNextBtn.disabled) return;
+        stepPeriod(1);
+        renderHistory();
+      });
+
+      // 点中间的日期：直接按日期查找，跳到那一天的记录
+      dateJumpInput.addEventListener('change', () => {
+        const value = String(dateJumpInput.value || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+        if (value > todayKey()) return;
+        anchorDate = value;
+        historyView = 'day';
+        renderHistory();
+      });
+
+      periodBars.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-jump]');
+        if (!button) return;
+        const day = button.getAttribute('data-jump');
+        if (!day) return;
+        anchorDate = day;
+        historyView = button.getAttribute('data-jump-view') === 'month' ? 'month' : 'day';
+        renderHistory();
+      });
+
+      /* ============================================================
+       * 云端适配层：只暴露快照读写，不改任何业务规则
+       * ============================================================ */
+      function snapshotOfApp() {
+        return {
+          schema: 1,
+          dishes: dishes.map((dish) => ({ ...dish })),
+          stats: JSON.parse(JSON.stringify(stats)),
+          history: JSON.parse(JSON.stringify(history)),
+          settings: { historyView: historyView }
+        };
+      }
+
+      function setScope(uid) {
+        storeScope = uid ? String(uid) : '';
+      }
+
+      function refreshAll() {
+        renderFilters();
+        refreshHomeMeta();
+        refreshHistoryBadge();
+        if (historyScreen.classList.contains('is-active')) renderHistory();
+      }
+
+      function reloadFromStore() {
+        withStoreSilence(() => {
+          dishes = normalizeDishes(readStore(KEY_DISHES, []));
+          stats = normalizeStats(readStore(KEY_STATS, {}));
+          history = normalizeHistory(readStore(KEY_HISTORY, []));
+        });
+        currentDish = null;
+        currentCombo = [];
+        activeCats.clear();
+        refreshAll();
+      }
+
+      function applySnapshot(snapshot) {
+        const source = snapshot && typeof snapshot === 'object' ? snapshot : {};
+        withStoreSilence(() => {
+          dishes = normalizeDishes(source.dishes);
+          stats = normalizeStats(source.stats);
+          history = normalizeHistory(source.history);
+          writeStore(KEY_DISHES, dishes);
+          writeStore(KEY_STATS, stats);
+          writeStore(KEY_HISTORY, history);
+          if (source.settings && ['day', 'week', 'month', 'year'].indexOf(source.settings.historyView) !== -1) {
+            historyView = source.settings.historyView;
+          }
+        });
+        currentDish = null;
+        currentCombo = [];
+        activeCats.clear();
+        refreshAll();
+
+        // 首次启动先显示了“准备菜单”，云端拉回数据后自动回到首页
+        if (currentScreen === 'setup' && setupMode === 'first' && dishes.length > 0) {
+          draft = dishes.map((dish) => ({ ...dish }));
+          showScreen('home');
+        }
+      }
+
+      function setCloudFootNote(text) {
+        cloudFootNote = text || '记录仅保存在本机';
+        if (setupFootNote) {
+          setupFootNote.textContent = storeScope
+            ? '已登录 · ' + cloudFootNote
+            : '菜单与选择记录先保存在本机浏览器；登录后可多设备同步';
+        }
+        refreshHomeMeta();
+      }
+
+      window.FandaziApp = {
+        getSnapshot: snapshotOfApp,
+        applySnapshot: applySnapshot,
+        reloadFromStore: reloadFromStore,
+        setScope: setScope,
+        refreshAll: refreshAll,
+        setCloudFootNote: setCloudFootNote,
+        getScreen: () => currentScreen,
+        isEditingSetup: () => currentScreen === 'setup'
+      };
+
+      /* ============================================================
+       * 启动
+       * ============================================================ */
+      renderFilters();
+      refreshHomeMeta();
+      rollIdea();
+
+      if (dishes.length === 0) {
+        openSetup('first', { focus: false });
+      } else {
+        showScreen('home');
+      }
+    })();
+  </script>
+  <script src="js/auth-ui.js"></script>
+</body>
+</html>

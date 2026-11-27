@@ -1,0 +1,25 @@
+# Cloudflare Pages 响应头
+# 说明：页面仍使用内联业务脚本，因此 script-src 需要 'unsafe-inline'；
+# 已通过本地打包去掉 Tailwind CDN，connect-src 只放行 Supabase。
+# 如果你使用自定义 Supabase 域名，请一并加入 connect-src。
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in; font-src 'self'; manifest-src 'self'
+
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/*
+  Cache-Control: public, max-age=300
+
+/js/config.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/404.html
+  Cache-Control: public, max-age=300
