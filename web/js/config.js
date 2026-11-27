@@ -17,9 +17,8 @@
     supabaseUrl: 'https://rszrghdtyuxrbdcmohaj.supabase.co',
     supabaseAnonKey: 'sb_publishable_ef_TvoSPlco7hX7JMIFzIQ_ePS_Ntti',
     // 邮箱验证 / 找回密码的跳转地址
-    // 注意：fandazi.yyy 目前无法解析 DNS；正式上线请改成可访问的 HTTPS 域名，
-    // 并把同一地址加入 Supabase Authentication → URL Configuration → Redirect URLs。
-    siteUrl: 'http://fandazi.yyy',
+    // GitHub Pages 正式地址；需要在 Supabase Redirect URLs 中加入同一地址。
+    siteUrl: 'https://yuanmoni.github.io/fandazi/',
     table: 'fandazi_data',
     // 是否允许未登录继续使用本地模式
     allowGuest: true,
